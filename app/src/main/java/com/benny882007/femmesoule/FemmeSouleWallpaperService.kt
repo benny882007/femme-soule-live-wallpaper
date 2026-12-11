@@ -11,7 +11,6 @@ import android.os.SystemClock
 import android.view.Choreographer
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
-import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
@@ -106,9 +105,10 @@ class FemmeSouleWallpaperService : WallpaperService() {
             } ?: return
 
             try {
-                val startNanos = animationStartNanos
-                val t = if (startNanos == 0L) 0f else
-                    (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000_000_000f
+                val t = elapsedAnimationSeconds(
+                    SystemClock.elapsedRealtimeNanos(),
+                    animationStartNanos
+                )
                 renderBackground(canvas, t)
                 renderAmbient(canvas, t)
                 renderCharacter(canvas, t)
