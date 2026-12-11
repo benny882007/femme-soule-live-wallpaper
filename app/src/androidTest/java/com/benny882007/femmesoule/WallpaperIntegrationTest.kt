@@ -47,7 +47,7 @@ class WallpaperIntegrationTest {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertNotNull(activity.window)
-                assertTrue(activity.window.decorView.childCount > 0)
+                assertNotNull(activity.window.decorView.findViewById(android.R.id.content))
                 assertTrue(!activity.isFinishing)
             }
         }
