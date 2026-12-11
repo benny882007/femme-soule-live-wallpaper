@@ -40,7 +40,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
         private val frameCallback = Choreographer.FrameCallback {
             if (!visible || !surfaceReady) return@FrameCallback
             drawScene()
-            choreographer.postFrameCallbackDelayed(this, FRAME_INTERVAL_MS)
+            choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
