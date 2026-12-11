@@ -138,6 +138,25 @@ This section describes the source currently in this repository; it is not a clai
 | Tests | Four JVM unit tests cover the extracted animation-clock calculation; CI compiles and executes `testDebugUnitTest` | Expand pure-logic coverage as renderer state is extracted; use instrumentation/device checks for Android lifecycle behavior |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
+## 9. Android instrumentation smoke tests
+
+The emulator-backed `connectedDebugAndroidTest` task checks the installed debug
+application on an API 35 Google APIs emulator.
+
+Current instrumentation coverage:
+- The wallpaper service is present in the installed package, is exported, and
+  declares the required `BIND_WALLPAPER` permission.
+- The service exposes the wallpaper XML metadata and that resource has the
+  expected `wallpaper` root element.
+- The launcher activity can be created and displays a content view.
+
+These are package/launch smoke tests. They do **not** drive the system wallpaper
+picker, create a system-owned wallpaper Engine, or prove visibility/surface
+callback ordering, preview-vs-active concurrency, or callback cancellation.
+Those lifecycle guarantees still require a dedicated device-level test harness
+or manual verification through the Android wallpaper picker. Do not treat
+successful instrumentation smoke tests as lifecycle coverage.
+
 ## 9. Unit-test baseline and CI verification
 
 The animation-time calculation is extracted into the Android-independent `elapsedAnimationSeconds(nowNanos, startNanos)` function and is used by the wallpaper renderer. Its JUnit 4 tests cover:
