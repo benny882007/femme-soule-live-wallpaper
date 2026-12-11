@@ -28,7 +28,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "PANDEMONIUM · LIVE WALLPAPER\n\nАтмосферная сцена с мягкой анимацией, свечением и реакцией на движение."
+            text = "PANDEMONIUM · LIVE WALLPAPER\n\nАтмосферная сцена с мягкой фоновой анимацией и свечением."
             textSize = 15f
             setTextColor(0xFFE5D6E4.toInt())
             gravity = Gravity.CENTER
