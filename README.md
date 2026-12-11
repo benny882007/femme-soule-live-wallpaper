@@ -11,6 +11,10 @@ An unofficial Android live wallpaper fan project for *Drunken Goddess Reflux*.
 
 > **Artwork status:** The current character is an original placeholder, not official Femme Soule artwork. A faithful version requires a properly sourced layered character illustration. See [docs/ARTWORK.md](docs/ARTWORK.md).
 
+## Technical documentation
+
+- [Android live wallpaper engineering guide](docs/ANDROID_TECHNICAL_GUIDE.md) — official API contracts, lifecycle, Canvas/surface rules, frame pacing, power budget, input handling, SDK compatibility, current implementation audit, and acceptance criteria.
+
 ## Requirements
 
 - Android 8.0 (API 26) or newer.
