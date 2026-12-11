@@ -1,25 +1,44 @@
 # Femme Soule Live Wallpaper
 
-An Android live wallpaper project featuring an animated, atmospheric interpretation of Femme Soule from *Drunken Goddess Reflux*.
+An unofficial Android live wallpaper fan project for *Drunken Goddess Reflux*.
 
-## Project status
+## Current milestone: 0.1.0 foundation
 
-Initial repository setup. The Android application, rendering engine, tests, and CI build are being developed on a dedicated feature branch.
+- Native Android application and live wallpaper service.
+- Hardware-accelerated Canvas rendering.
+- Animated ambient particles, gentle idle motion, and a stylized temporary placeholder character.
+- GitHub Actions debug APK build and test job.
 
-## Goals
+> **Artwork status:** The current character is an original placeholder, not official Femme Soule artwork. A faithful version requires a properly sourced layered character illustration. See [docs/ARTWORK.md](docs/ARTWORK.md).
 
-- Native Android live wallpaper using `WallpaperService`.
-- GPU-friendly, frame-rate-aware 2D rendering.
-- Subtle idle animation, ambient particles, parallax, and touch reactions.
-- Configurable animation intensity and battery-conscious behavior.
-- Reproducible debug APK builds through GitHub Actions.
+## Requirements
 
-## Character artwork and licensing
-
-The repository does not currently contain official character artwork. A faithful character presentation requires properly sourced artwork and permission-compatible assets. Until then, the renderer uses an original atmospheric placeholder and does not claim to reproduce official game art.
-
-The game character and related names/artwork remain the property of their respective rights holders. This project is an unofficial fan project and is not affiliated with the game developers or publisher.
+- Android 8.0 (API 26) or newer.
+- JDK 17 and Gradle 8.9 for local builds.
+- Android SDK platform 35.
 
 ## Build
 
-The Android project and automated build instructions will be added on the development branch.
+```bash
+gradle --no-daemon :app:assembleDebug
+gradle --no-daemon :app:testDebugUnitTest
+```
+
+Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
+
+The GitHub Actions workflow builds and publishes the debug APK as a downloadable workflow artifact on pushes, pull requests, and manual runs.
+
+## Install
+
+1. Download the debug APK from the latest successful GitHub Actions run.
+2. Install it on the Android device (allow installation from the chosen source if prompted).
+3. Open **Femme Soule — Live Wallpaper**.
+4. Tap **Установить живые обои** and confirm the system preview.
+
+## Battery and performance
+
+The renderer draws only while the wallpaper is visible, targets approximately 30 FPS, and uses the hardware canvas. It does not request network, location, storage, or background execution permissions.
+
+## Licensing
+
+This is an unofficial fan project, not affiliated with or endorsed by the developers or publisher of *Drunken Goddess Reflux*. Character names and official artwork remain the property of their respective rights holders. See [docs/ARTWORK.md](docs/ARTWORK.md) before contributing character assets.
