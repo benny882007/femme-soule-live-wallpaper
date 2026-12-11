@@ -135,10 +135,26 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | CI invokes `testDebugUnitTest`, but there is currently no `app/src/test` source set | Add actual unit tests for extracted timing/state logic; use instrumentation/device checks for Android lifecycle behavior |
+| Tests | Four JVM unit tests cover the extracted animation-clock calculation; CI compiles and executes `testDebugUnitTest` | Expand pure-logic coverage as renderer state is extracted; use instrumentation/device checks for Android lifecycle behavior |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
-## 9. Definition of done for the renderer
+## 9. Unit-test baseline and CI verification
+
+The animation-time calculation is extracted into the Android-independent `elapsedAnimationSeconds(nowNanos, startNanos)` function and is used by the wallpaper renderer. Its JUnit 4 tests cover:
+
+- An inactive animation (`startNanos == 0`) returns zero.
+- A normal monotonic interval is converted from nanoseconds to seconds.
+- A negative elapsed interval is clamped to zero.
+- A negative start timestamp is treated as inactive.
+
+**CI verification (2026-12-11):** the workflow runs `:app:assembleDebug` and `:app:testDebugUnitTest`; both completed successfully after the test source set and JUnit dependency were added. The Gradle log shows `compileDebugUnitTestKotlin` and `testDebugUnitTest` executed (not `NO-SOURCE`). The debug APK was uploaded as the workflow artifact. This validates JVM logic and packaging only; it does not exercise Android `WallpaperService` lifecycle, rendering on a device, frame pacing, or power use.
+
+Verified runs:
+- [Run 48744490319](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744490319)
+- [Run 48744496626](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744496626)
+
+## 10. Definition of done for the renderer
+
 
 A renderer change is not complete until all applicable checks pass:
 
