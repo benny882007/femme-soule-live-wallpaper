@@ -157,7 +157,7 @@ Those lifecycle guarantees still require a dedicated device-level test harness
 or manual verification through the Android wallpaper picker. Do not treat
 successful instrumentation smoke tests as lifecycle coverage.
 
-## 9. Unit-test baseline and CI verification
+## 10. Unit-test baseline and CI verification
 
 The animation-time calculation is extracted into the Android-independent `elapsedAnimationSeconds(nowNanos, startNanos)` function and is used by the wallpaper renderer. Its JUnit 4 tests cover:
 
@@ -172,7 +172,7 @@ Verified runs:
 - [Run 48744490319](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744490319)
 - [Run 48744496626](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744496626)
 
-## 10. Definition of done for the renderer
+## 11. Definition of done for the renderer
 
 
 A renderer change is not complete until all applicable checks pass:
