@@ -15,6 +15,10 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.random.Random
 
+private data class Particle(
+    val x: Float, val y: Float, val speed: Float, val radius: Float, val phase: Float
+)
+
 class FemmeSouleWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = FemmeSouleEngine()
 
@@ -189,8 +193,5 @@ class FemmeSouleWallpaperService : WallpaperService() {
             paint.letterSpacing = 0f
         }
 
-        private data class Particle(
-            val x: Float, val y: Float, val speed: Float, val radius: Float, val phase: Float
-        )
     }
 }
