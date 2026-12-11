@@ -42,8 +42,8 @@ Engineering direction:
 
 - Prefer a display-frame callback (`Choreographer`) for rendering work that should align with display VSYNC. A frame callback is one-shot: schedule the next callback only while the engine is visible and its surface is ready.
 - Derive elapsed animation time from a monotonic clock (`SystemClock.elapsedRealtimeNanos()` in the current renderer). Do not define elapsed animation time as `frameCount / assumedFps`: delayed or dropped frames then make animation speed depend on rendering success.
-- `Choreographer.FrameCallback.frameTimeNanos` is useful for frame scheduling/measurement. For animation timing on newer APIs, consult the current `VsyncCallback` / `FrameData` contract rather than assuming every timestamp has identical animation semantics.
-- For API 33+, evaluate `Choreographer.VsyncCallback` and its frame timeline when precise animation timing is needed. The project currently supports API 26+, so any API 33+ path must be guarded and retain a valid API 26–32 fallback.
+- `Choreographer.FrameCallback.frameTimeNanos` is a frame-start timestamp for scheduling/measurement, not the preferred animation clock in current Android guidance. If animation timing must follow the display's chosen timeline, use `VsyncCallback` and `FrameData.getAnimationTimeNanos()` on API 33+.
+- The current renderer deliberately uses `SystemClock.elapsedRealtimeNanos()` for a monotonic elapsed clock and supports API 26+. This is a valid fallback, but it is not the display-adjusted animation time exposed by `FrameData`. Any API 33+ `VsyncCallback` path must be guarded and retain an API 26–32 fallback.
 - Do not automatically render at the panel's maximum refresh rate. A restrained wallpaper should use a modest target rate and only raise it when visual benefit justifies the battery and thermal cost.
 - Measure frame-time distribution and dropped frames on real hardware. A nominal 30 FPS timer does not prove that 30 frames are actually presented per second.
 
@@ -135,7 +135,7 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | CI task exists, but meaningful automated tests are not yet documented | Add tests for lifecycle, timing/state math, and configuration |
+| Tests | CI invokes `testDebugUnitTest`, but there is currently no `app/src/test` source set | Add actual unit tests for extracted timing/state logic; use instrumentation/device checks for Android lifecycle behavior |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Definition of done for the renderer
