@@ -37,7 +37,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
                 1.0f + Random.nextFloat() * 2.2f, Random.nextFloat() * 6.28f)
         }
 
-        private val frameCallback = Choreographer.FrameCallback {
+        private val frameCallback: Choreographer.FrameCallback = Choreographer.FrameCallback {
             if (!visible || !surfaceReady) return@FrameCallback
             drawScene()
             choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
