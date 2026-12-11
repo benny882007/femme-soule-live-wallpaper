@@ -56,6 +56,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             surfaceReady = false
+            animationStartNanos = 0L
             stopRenderLoop()
             super.onSurfaceDestroyed(holder)
         }
