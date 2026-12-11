@@ -1,0 +1,165 @@
+# Android live wallpaper: engineering guide
+
+**Reviewed:** 2026-12-11  
+**Scope:** this repository's native Kotlin `WallpaperService` implementation.  
+**Authority:** Android platform/API documentation and official Android build documentation. This file is an implementation guide, not a substitute for the linked API contracts.
+
+## 1. Platform model and lifecycle
+
+A live wallpaper is a bound Android `WallpaperService`. The service creates one or more `WallpaperService.Engine` instances; do not assume there is only one engine. The system can have an active wallpaper and a wallpaper-picker preview at the same time.
+
+Implementation rules:
+
+- Keep rendering state, callbacks, and resources owned by the individual `Engine`, not in mutable service-wide singleton state.
+- Initialize engine resources in `onCreate()` / surface callbacks and release callbacks, threads, sensors, and other resources in `onDestroy()`.
+- Treat `onSurfaceCreated`, `onSurfaceChanged`, and `onSurfaceDestroyed` as surface lifecycle boundaries. A surface can be recreated or resized independently of the service.
+- Use `onVisibilityChanged(visible)` as the primary animation gate. Stop scheduling frames immediately when hidden; restart only when visible and the surface is usable.
+- A wallpaper must not consume CPU continuously while hidden. A single redraw needed to initialize or refresh a surface is distinct from a continuous animation loop.
+- The system calls several Engine callbacks on the app's main thread. Keep each callback and each frame bounded; do not perform file, network, or expensive asset work there.
+- Use `isPreview()` where preview-specific behavior is needed; do not assume preview and active engines share the same lifetime.
+
+Official API: [WallpaperService](https://developer.android.com/reference/android/service/wallpaper/WallpaperService), [WallpaperService.Engine](https://developer.android.com/reference/android/service/wallpaper/WallpaperService.Engine).
+
+## 2. Surface and Canvas correctness
+
+The wallpaper draws into the `SurfaceHolder` supplied by the system.
+
+- Pair every successful `lockCanvas()` or `lockHardwareCanvas()` with exactly one `unlockCanvasAndPost(canvas)`, including exceptional paths (`try/finally`).
+- `lockHardwareCanvas()` provides a hardware-accelerated Canvas, but hardware Canvas does not support every Canvas operation. Check the compatibility table before introducing effects or Paint features.
+- The surface contents are not guaranteed to persist between frames. Redraw the full frame unless deliberately using a dirty rectangle and preserving all pixels outside it.
+- Do not repeatedly lock a surface that is not ready. Respect surface callbacks and handle the documented failure cases.
+- Rebuild size-dependent geometry and scale factors after `onSurfaceChanged`; never assume a fixed phone resolution or aspect ratio.
+- Keep reusable Paint, Path, shader, and geometry objects where practical. Avoid per-frame object churn and bitmap allocation.
+- If a renderer changes between hardware and software Canvas, test both paths rather than assuming identical behavior.
+
+Official references: [SurfaceHolder](https://developer.android.com/reference/android/view/SurfaceHolder), [Hardware acceleration](https://developer.android.com/develop/ui/views/graphics/hardware-accel).
+
+## 3. Frame scheduling and animation time
+
+The current prototype schedules a new draw with `Handler.postDelayed(..., 33ms)`, which is an approximate 30 FPS cap, not display-synchronized frame pacing.
+
+Engineering direction:
+
+- Prefer a display-frame callback (`Choreographer`) for rendering work that should align with display VSYNC. A frame callback is one-shot: schedule the next callback only while the engine is visible.
+- Use the supplied frame timing / monotonic time to derive animation state. Do not define elapsed animation time as `frameCount / assumedFps`: delayed or dropped frames then make animation speed depend on rendering success.
+- For API 33+, evaluate `Choreographer.VsyncCallback` and its frame timeline when precise animation timing is needed. The project currently supports API 26+, so any API 33+ path must be guarded and retain a valid API 26–32 fallback.
+- Do not automatically render at the panel's maximum refresh rate. A restrained wallpaper should use a modest target rate and only raise it when visual benefit justifies the battery and thermal cost.
+- Measure frame-time distribution and dropped frames on real hardware. A nominal 30 FPS timer does not prove that 30 frames are actually presented per second.
+
+Official references: [Choreographer](https://developer.android.com/reference/android/view/Choreographer), [Choreographer.FrameCallback](https://developer.android.com/reference/android/view/Choreographer.FrameCallback), [Android rendering performance](https://developer.android.com/topic/performance/issues/render), [Adaptive refresh rate](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate).
+
+## 4. Battery, memory, and thermal budget
+
+Live wallpaper rendering is persistent visual work while visible; optimize for the time it remains on screen.
+
+- No continuous rendering while hidden, screen-off, or after engine destruction.
+- Avoid wake locks, foreground services, alarms, network polling, location, and sensors unless a concrete feature requires them. This project currently has no reason to request these permissions.
+- Prefer procedural low-cost motion and cached assets over decoding or allocating images on every frame.
+- Keep particle counts and effects bounded; provide a low-motion / reduced-effects option before adding expensive effects.
+- Avoid needless full-resolution layers, large intermediate bitmaps, and repeated shader/path construction.
+- Measure energy and thermal impact on a physical device over a representative session. Emulator results are not a substitute for device measurements.
+- Compare idle/static, normal animation, and interaction scenarios; record device model, Android version, brightness, refresh rate, duration, and battery/thermal observations. Do not claim a battery-life improvement without measurements.
+
+Official references: [Android performance overview](https://developer.android.com/topic/performance/issues), [Power and performance quality](https://developer.android.com/quality/technical), [Adaptive refresh rate](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate).
+
+## 5. Launcher offsets, touch, and sensors
+
+These are separate input mechanisms and must be implemented deliberately.
+
+### Launcher/page offsets
+
+- `Engine.onOffsetsChanged(...)` reports wallpaper movement within its host container; it is appropriate for subtle launcher-page parallax.
+- Offset callbacks are enabled by default. If the wallpaper does not use them, disable notifications with `setOffsetNotificationsEnabled(false)` as a small optimization.
+- Do not confuse launcher page offsets with device tilt or gyroscope input.
+
+### Touch
+
+- Raw touch callbacks are disabled by default. Enable them explicitly with `setTouchEventsEnabled(true)` only when an interaction is implemented.
+- Handle touch in `onTouchEvent(MotionEvent)` and keep work lightweight; the host application determines which touch events are delivered, so move events can be sparse.
+- Consider `onCommand()` for wallpaper host tap/drop commands where appropriate.
+- Touch effects should be transient, bounded, and should not interfere with launcher gestures.
+
+### Motion sensors
+
+- Device tilt requires sensor APIs; it is not provided by `onOffsetsChanged`.
+- Register sensors only while the wallpaper is visible and unregister them when hidden/destroyed.
+- Prefer low sampling rates and a small, clamped parallax range. Sensor input must not force high-rate rendering when the scene is otherwise idle.
+- Keep sensor-driven motion optional and provide a non-sensor fallback.
+
+Official reference: [WallpaperService.Engine](https://developer.android.com/reference/android/service/wallpaper/WallpaperService.Engine).
+
+## 6. Manifest and user flow
+
+- The service must declare the `android.service.wallpaper.WallpaperService` intent action, require `android.permission.BIND_WALLPAPER`, and publish wallpaper metadata pointing to an XML resource containing the wallpaper declaration.
+- The app should ask Android to show the system live-wallpaper preview; the user confirms the change. Use `WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER` with `EXTRA_LIVE_WALLPAPER_COMPONENT` for a direct preview of this service.
+- Do not attempt to silently replace the user's wallpaper.
+- Keep requested permissions minimal. The current wallpaper does not need network, location, storage, or notification permissions.
+
+Official references: [WallpaperService](https://developer.android.com/reference/android/service/wallpaper/WallpaperService), [WallpaperManager](https://developer.android.com/reference/android/app/WallpaperManager).
+
+## 7. Build configuration and Android 16 readiness
+
+Current repository configuration at review time:
+
+| Setting | Current value |
+|---|---:|
+| minSdk | 26 (Android 8.0) |
+| compileSdk | 35 |
+| targetSdk | 35 |
+| Android Gradle Plugin | 8.7.3 |
+| Gradle in CI | 8.9 |
+| Kotlin Gradle plugin | 2.0.21 |
+| JDK | 17 |
+
+Compatibility note: Android's official AGP table lists Gradle 8.9 as the minimum for AGP 8.7. The current AGP/Gradle pairing is therefore consistent with that table.
+
+**Distribution note (reviewed 2026-12-11):** Google Play's published requirement says that, from August 31, 2026, new apps and app updates must target Android 16 (API 36) or higher, with listed platform-specific exceptions. This project currently targets API 35. That does not prevent local sideloading by itself, but it is below the stated requirement for a new Play submission/update. Before changing to API 36, install the matching SDK and run compatibility checks on API 36; update `targetSdk` separately from `minSdk` and `compileSdk`, and review behavior changes rather than raising values blindly.
+
+Official references: [About the Android Gradle plugin](https://developer.android.com/build/releases/about-agp), [Google Play target API requirements](https://developer.android.com/google/play/requirements/target-sdk), [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16).
+
+## 8. Current implementation audit
+
+This section describes the source currently in this repository; it is not a claim that the items are already fixed.
+
+| Area | Current state | Required follow-up |
+|---|---|---|
+| Engine isolation | Renderer state is held inside each Engine | Preserve this if settings/sensors are added |
+| Visibility | Handler loop starts/stops in `onVisibilityChanged` | Also guard surface readiness and ensure no duplicate callbacks |
+| Surface lifecycle | Surface size updated in `onSurfaceChanged` | Handle surface destruction/recreation explicitly |
+| Canvas | Hardware Canvas, unlock in `finally`, full frame redrawn | Keep hardware-operation compatibility and diagnostics |
+| Timing | 33 ms Handler delay; time derived from frame count | Move to VSYNC-aware scheduling and monotonic animation time |
+| Touch | Not enabled | Add only with a defined interaction and tests |
+| Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
+| Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
+| Settings | Not implemented | Add user controls for motion intensity / reduced effects |
+| Tests | CI task exists, but meaningful automated tests are not yet documented | Add tests for lifecycle, timing/state math, and configuration |
+| Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
+
+## 9. Definition of done for the renderer
+
+A renderer change is not complete until all applicable checks pass:
+
+1. Build and unit-test tasks pass in CI.
+2. Wallpaper can be previewed, applied, removed, and previewed again without crashes.
+3. Preview and active wallpaper instances can coexist safely.
+4. Home-screen visibility changes stop and resume animation without duplicate loops.
+5. Surface resize/recreation and rotation do not produce blank frames or stale geometry.
+6. No continuous frame work occurs while hidden.
+7. Touch, offsets, and sensors are inactive unless enabled and required.
+8. Test on at least one API 26–32 device/emulator and one API 33+ target; add API 36 validation before targeting API 36.
+9. Record frame pacing, memory, and battery observations on a physical device before making performance claims.
+10. The artwork's provenance and permitted use are documented.
+
+## Official source index
+
+- [WallpaperService](https://developer.android.com/reference/android/service/wallpaper/WallpaperService)
+- [WallpaperService.Engine](https://developer.android.com/reference/android/service/wallpaper/WallpaperService.Engine)
+- [WallpaperManager](https://developer.android.com/reference/android/app/WallpaperManager)
+- [SurfaceHolder](https://developer.android.com/reference/android/view/SurfaceHolder)
+- [Hardware acceleration](https://developer.android.com/develop/ui/views/graphics/hardware-accel)
+- [Choreographer](https://developer.android.com/reference/android/view/Choreographer)
+- [Rendering performance](https://developer.android.com/topic/performance/issues/render)
+- [Adaptive refresh rate](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate)
+- [Android Gradle Plugin compatibility](https://developer.android.com/build/releases/about-agp)
+- [Google Play target API requirement](https://developer.android.com/google/play/requirements/target-sdk)
+- [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16)
