@@ -7,8 +7,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
+import android.view.Choreographer
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import kotlin.math.PI
@@ -23,9 +23,10 @@ class FemmeSouleWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = FemmeSouleEngine()
 
     private inner class FemmeSouleEngine : Engine() {
-        private val handler = Handler(Looper.getMainLooper())
+        private val choreographer = Choreographer.getInstance()
         private var visible = false
-        private var frame = 0L
+        private var surfaceReady = false
+        private var animationStartNanos = 0L
         private var width = 1f
         private var height = 1f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -34,12 +35,16 @@ class FemmeSouleWallpaperService : WallpaperService() {
                 1.0f + Random.nextFloat() * 2.2f, Random.nextFloat() * 6.28f)
         }
 
-        private val drawFrame = object : Runnable {
-            override fun run() {
-                if (!visible) return
-                drawScene()
-                handler.postDelayed(this, 33L)
-            }
+        private val frameCallback = Choreographer.FrameCallback {
+            if (!visible || !surfaceReady) return@FrameCallback
+            drawScene()
+            choreographer.postFrameCallbackDelayed(this, FRAME_INTERVAL_MS)
+        }
+
+        override fun onSurfaceCreated(holder: SurfaceHolder) {
+            super.onSurfaceCreated(holder)
+            surfaceReady = true
+            updateRenderLoop()
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, w: Int, h: Int) {
@@ -49,16 +54,45 @@ class FemmeSouleWallpaperService : WallpaperService() {
             drawScene()
         }
 
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            stopRenderLoop()
+            super.onSurfaceDestroyed(holder)
+        }
+
         override fun onVisibilityChanged(isVisible: Boolean) {
+            super.onVisibilityChanged(isVisible)
             visible = isVisible
-            handler.removeCallbacks(drawFrame)
-            if (visible) handler.post(drawFrame)
+            if (visible) {
+                animationStartNanos = SystemClock.elapsedRealtimeNanos()
+            } else {
+                animationStartNanos = 0L
+            }
+            updateRenderLoop()
         }
 
         override fun onDestroy() {
             visible = false
-            handler.removeCallbacks(drawFrame)
+            surfaceReady = false
+            animationStartNanos = 0L
+            stopRenderLoop()
             super.onDestroy()
+        }
+
+        private fun updateRenderLoop() {
+            if (visible && surfaceReady) {
+                choreographer.removeFrameCallback(frameCallback)
+                if (animationStartNanos == 0L) {
+                    animationStartNanos = SystemClock.elapsedRealtimeNanos()
+                }
+                choreographer.postFrameCallback(frameCallback)
+            } else {
+                stopRenderLoop()
+            }
+        }
+
+        private fun stopRenderLoop() {
+            choreographer.removeFrameCallback(frameCallback)
         }
 
         private fun drawScene() {
@@ -69,7 +103,9 @@ class FemmeSouleWallpaperService : WallpaperService() {
             } ?: return
 
             try {
-                val t = frame++ / 30f
+                val startNanos = animationStartNanos
+                val t = if (startNanos == 0L) 0f else
+                    (SystemClock.elapsedRealtimeNanos() - startNanos) / 1_000_000_000f
                 renderBackground(canvas, t)
                 renderAmbient(canvas, t)
                 renderCharacter(canvas, t)
@@ -193,5 +229,8 @@ class FemmeSouleWallpaperService : WallpaperService() {
             paint.letterSpacing = 0f
         }
 
+        companion object {
+            private const val FRAME_INTERVAL_MS = 33L
+        }
     }
 }
