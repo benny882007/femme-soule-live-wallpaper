@@ -36,12 +36,13 @@ Official references: [SurfaceHolder](https://developer.android.com/reference/and
 
 ## 3. Frame scheduling and animation time
 
-The current prototype schedules a new draw with `Handler.postDelayed(..., 33ms)`, which is an approximate 30 FPS cap, not display-synchronized frame pacing.
+The renderer now uses a one-shot `Choreographer.FrameCallback` and requests the next callback with a 33 ms delay. This keeps callbacks aligned to display frames while retaining an approximate 30 FPS cap; it is not a guarantee that every requested frame is presented.
 
 Engineering direction:
 
-- Prefer a display-frame callback (`Choreographer`) for rendering work that should align with display VSYNC. A frame callback is one-shot: schedule the next callback only while the engine is visible.
-- Use the supplied frame timing / monotonic time to derive animation state. Do not define elapsed animation time as `frameCount / assumedFps`: delayed or dropped frames then make animation speed depend on rendering success.
+- Prefer a display-frame callback (`Choreographer`) for rendering work that should align with display VSYNC. A frame callback is one-shot: schedule the next callback only while the engine is visible and its surface is ready.
+- Derive elapsed animation time from a monotonic clock (`SystemClock.elapsedRealtimeNanos()` in the current renderer). Do not define elapsed animation time as `frameCount / assumedFps`: delayed or dropped frames then make animation speed depend on rendering success.
+- `Choreographer.FrameCallback.frameTimeNanos` is useful for frame scheduling/measurement. For animation timing on newer APIs, consult the current `VsyncCallback` / `FrameData` contract rather than assuming every timestamp has identical animation semantics.
 - For API 33+, evaluate `Choreographer.VsyncCallback` and its frame timeline when precise animation timing is needed. The project currently supports API 26+, so any API 33+ path must be guarded and retain a valid API 26–32 fallback.
 - Do not automatically render at the panel's maximum refresh rate. A restrained wallpaper should use a modest target rate and only raise it when visual benefit justifies the battery and thermal cost.
 - Measure frame-time distribution and dropped frames on real hardware. A nominal 30 FPS timer does not prove that 30 frames are actually presented per second.
@@ -113,6 +114,8 @@ Current repository configuration at review time:
 
 Compatibility note: Android's official AGP table lists Gradle 8.9 as the minimum for AGP 8.7. The current AGP/Gradle pairing is therefore consistent with that table.
 
+**Dependency resolution note:** CI previously failed before compilation because Maven Central returned HTTP 429 responses for transitive Android Gradle Plugin dependencies. `settings.gradle.kts` now checks Google's documented Maven Central mirror before the canonical Maven Central repository; `mavenCentral()` remains as a fallback. This reduces dependence on a single endpoint but does not guarantee repository availability.
+
 **Distribution note (reviewed 2026-12-11):** Google Play's published requirement says that, from August 31, 2026, new apps and app updates must target Android 16 (API 36) or higher, with listed platform-specific exceptions. This project currently targets API 35. That does not prevent local sideloading by itself, but it is below the stated requirement for a new Play submission/update. Before changing to API 36, install the matching SDK and run compatibility checks on API 36; update `targetSdk` separately from `minSdk` and `compileSdk`, and review behavior changes rather than raising values blindly.
 
 Official references: [About the Android Gradle plugin](https://developer.android.com/build/releases/about-agp), [Google Play target API requirements](https://developer.android.com/google/play/requirements/target-sdk), [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16).
@@ -124,10 +127,10 @@ This section describes the source currently in this repository; it is not a clai
 | Area | Current state | Required follow-up |
 |---|---|---|
 | Engine isolation | Renderer state is held inside each Engine | Preserve this if settings/sensors are added |
-| Visibility | Handler loop starts/stops in `onVisibilityChanged` | Also guard surface readiness and ensure no duplicate callbacks |
-| Surface lifecycle | Surface size updated in `onSurfaceChanged` | Handle surface destruction/recreation explicitly |
+| Visibility | Choreographer loop starts/stops based on visibility and surface readiness | Verify transitions and duplicate callback prevention on device |
+| Surface lifecycle | `onSurfaceCreated`, `onSurfaceChanged`, and `onSurfaceDestroyed` are handled | Verify rapid destroy/recreate and resize sequences on device |
 | Canvas | Hardware Canvas, unlock in `finally`, full frame redrawn | Keep hardware-operation compatibility and diagnostics |
-| Timing | 33 ms Handler delay; time derived from frame count | Move to VSYNC-aware scheduling and monotonic animation time |
+| Timing | One-shot Choreographer callback with 33 ms delay; elapsed time uses monotonic clock | Measure actual frame pacing and dropped frames on device |
 | Touch | Not enabled | Add only with a defined interaction and tests |
 | Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
