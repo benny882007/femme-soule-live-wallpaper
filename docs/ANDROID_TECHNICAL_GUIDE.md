@@ -135,7 +135,7 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | 28 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
+| Tests | 31 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, per-instance Engine state isolation, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation tests
@@ -195,7 +195,7 @@ observing the behavior on the device; do not infer it from a successful build.
 
 ## 10. Unit-test baseline and CI verification
 
-The current JVM suite contains 28 JUnit tests across five classes:
+The current JVM suite contains 31 JUnit tests across six classes:
 
 - `AnimationClockTest` — 4 tests for inactive timestamps, nanosecond conversion,
   and negative intervals.
@@ -206,6 +206,10 @@ The current JVM suite contains 28 JUnit tests across five classes:
 - `FrameLoopControllerTest` — 9 tests for single-callback scheduling, render
   gating, delayed successors, cancellation, failed rendering, and stale callbacks
   arriving after stop/restart.
+- `EngineStateIsolationTest` — 3 tests for independent Engine timelines, frame
+  loops, and surface lifecycle state. These tests compose separate state objects
+  to model two Engine instances; they do not instantiate two Android framework
+  `WallpaperService.Engine` objects concurrently.
 - `WallpaperLaunchTargetTest` — 3 tests for direct preview, chooser fallback,
   and unavailable handlers.
 
@@ -213,28 +217,32 @@ These JVM tests validate deterministic logic without Android framework schedulin
 The instrumentation suite adds three Android tests described above.
 
 **Latest CI verification (2026-12-12):** workflow run
-[48965179486](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48965179486),
-commit `63430baeefd4e04fe530aa1a423bf2682d7050eb`, completed successfully.
-This run verifies the stale-callback guard added to `FrameLoopController`.
+[48973195797](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48973195797),
+commit `7fce4de56fdfa142c25b307e1e122570f4c256d7`, completed successfully.
+This run verifies the independent Engine-state regression tests in addition to
+existing animation, lifecycle, frame scheduling, and system preview coverage.
 The archived test reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
-- `:app:testDebugUnitTest` — 28 tests, 0 failures, 0 errors, 0 skipped.
+- `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
 - `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
-- Total — 31 tests, 0 failures, 0 errors, 0 skipped.
+- Total — 34 tests, 0 failures, 0 errors, 0 skipped.
+- `EngineStateIsolationTest` — 3/3 passed.
 - `FrameLoopControllerTest` — 9/9 passed, including both stale-callback regression tests.
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
   on the API 35 emulator; it was not skipped in this run.
 - Test report artifact `android-test-reports` — artifact ID
-  `16613033239`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16612978478`.
+  `16616805712`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16616214494`.
 
 The preview test's Logcat records the system wallpaper preview reporting its
 Engine shown and updating the wallpaper surface. This confirms that the
 system-owned preview flow reached the wallpaper service on this emulator. It
 does **not** establish visual fidelity, physical-device behavior, successful
-application as the active wallpaper, concurrent preview/active Engine safety,
-frame pacing, or power use.
+application as the active wallpaper, or actual concurrent system Engine safety.
+The new JVM isolation tests verify separate state ownership and lifecycle
+coordination, not simultaneous binding of two real Android Engine instances.
+They also do not measure frame pacing or power use.
 
 Earlier CI runs are historical and should not be treated as verification of
 the current source. Always check the run's commit SHA and inspect test reports
