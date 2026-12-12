@@ -157,6 +157,37 @@ Those lifecycle guarantees still require a dedicated device-level test harness
 or manual verification through the Android wallpaper picker. Do not treat
 successful instrumentation smoke tests as lifecycle coverage.
 
+### Manual system-lifecycle acceptance procedure
+
+Run this on a physical Android device and record the device model, Android
+version, launcher, and result for each step. The CI emulator smoke tests do not
+replace this procedure.
+
+1. Launch the app and tap **Установить живые обои**. Confirm Android opens the
+   system live-wallpaper preview for Femme Soule rather than silently changing
+   the current wallpaper.
+2. Wait in preview for at least 60 seconds. Confirm the scene renders and
+   animation continues without a crash, black frame, or visible runaway
+   resource use.
+3. Back out of preview without applying. Confirm the previous wallpaper remains
+   selected and the launcher returns normally.
+4. Open preview again and apply the wallpaper. Confirm it appears on the
+   selected destination offered by the system (home screen, or home and lock
+   screen where supported).
+5. Open the app again and enter preview while the wallpaper is active. Confirm
+   preview works and exiting it returns to the active wallpaper.
+6. Switch launcher pages, open another app, return home, lock and unlock the
+   device. Confirm motion pauses when not visible and resumes without duplicate
+   animation loops or a stale/blank surface.
+7. Replace the wallpaper with a static image, then reopen Femme Soule preview.
+   Confirm the service can be started again.
+8. Rotate the device if rotation is supported by the device/launcher, and repeat
+   the preview/apply/cancel flow. Confirm geometry is recalculated without
+   stretching or stale dimensions.
+
+Record each step as **pass**, **fail**, or **not applicable**. A pass requires
+observing the behavior on the device; do not infer it from a successful build.
+
 ## 10. Unit-test baseline and CI verification
 
 The animation-time calculation is extracted into the Android-independent `elapsedAnimationSeconds(nowNanos, startNanos)` function and is used by the wallpaper renderer. Its JUnit 4 tests cover:
@@ -166,9 +197,15 @@ The animation-time calculation is extracted into the Android-independent `elapse
 - A negative elapsed interval is clamped to zero.
 - A negative start timestamp is treated as inactive.
 
-**CI verification (2026-12-11):** the workflow runs `:app:assembleDebug` and `:app:testDebugUnitTest`; both completed successfully after the test source set and JUnit dependency were added. The Gradle log shows `compileDebugUnitTestKotlin` and `testDebugUnitTest` executed (not `NO-SOURCE`). The debug APK was uploaded as the workflow artifact. This validates JVM logic and packaging only; it does not exercise Android `WallpaperService` lifecycle, rendering on a device, frame pacing, or power use.
+**CI verification (2026-12-12):** workflow run [48797970651](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48797970651), commit `d9eb70b`, completed successfully. The logs confirm:
+- `:app:assembleDebug` — successful.
+- `:app:testDebugUnitTest` — successful.
+- Emulator API 35 booted; `:app:connectedDebugAndroidTest` started two instrumentation tests and completed successfully.
+- Debug APK artifact `femme-soule-live-wallpaper-debug` was uploaded (artifact ID `16529088219`).
 
-Verified runs:
+The instrumentation task success confirms the two current smoke tests completed without test failures. This validates JVM logic, package registration/metadata, Activity launch, and debug packaging. It does **not** exercise the system wallpaper picker, prove real Engine lifecycle transitions, frame pacing, physical-device rendering, or power use.
+
+Earlier JVM/build runs:
 - [Run 48744490319](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744490319)
 - [Run 48744496626](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744496626)
 
