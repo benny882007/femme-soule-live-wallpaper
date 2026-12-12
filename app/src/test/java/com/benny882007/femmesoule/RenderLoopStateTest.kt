@@ -47,6 +47,42 @@ class RenderLoopStateTest {
     }
 
     @Test
+    fun repeatedSurfaceAndVisibilityEventsAreIdempotent() {
+        val state = RenderLoopState()
+
+        state.onSurfaceCreated()
+        state.onSurfaceCreated()
+        state.onVisibilityChanged(true)
+        state.onVisibilityChanged(true)
+        assertTrue(state.shouldRender)
+
+        state.onSurfaceDestroyed()
+        state.onSurfaceDestroyed()
+        assertFalse(state.shouldRender)
+
+        state.onSurfaceCreated()
+        assertTrue(state.shouldRender)
+    }
+
+    @Test
+    fun visibilityAndSurfaceEventsCannotReviveDestroyedEngine() {
+        val state = RenderLoopState()
+        state.onSurfaceCreated()
+        state.onVisibilityChanged(true)
+        state.onEngineDestroyed()
+
+        state.onVisibilityChanged(true)
+        state.onSurfaceCreated()
+        state.onSurfaceDestroyed()
+        state.onVisibilityChanged(false)
+        state.onVisibilityChanged(true)
+
+        assertFalse(state.shouldRender)
+        assertTrue(state.isDestroyed)
+        assertFalse(state.isVisible)
+    }
+
+    @Test
     fun destroyingEnginePermanentlyDisablesRendering() {
         val state = RenderLoopState()
         state.onSurfaceCreated()
