@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.SystemClock
+import android.util.Log
 import android.view.Choreographer
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
@@ -19,6 +20,7 @@ private data class Particle(
 )
 
 private const val FRAME_INTERVAL_MS = 33L
+private const val LOG_TAG = "FemmeSouleWallpaper"
 
 class FemmeSouleWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = FemmeSouleEngine()
@@ -26,7 +28,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
     private inner class FemmeSouleEngine : Engine() {
         private val choreographer = Choreographer.getInstance()
         private val renderLoopState = RenderLoopState()
-        private var animationStartNanos = 0L
+        private val animationTimeline = AnimationTimeline()
         private var width = 1f
         private var height = 1f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -37,13 +39,17 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
         private val frameCallback: Choreographer.FrameCallback = Choreographer.FrameCallback {
             if (!renderLoopState.shouldRender) return@FrameCallback
-            drawScene()
-            choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
+            if (drawScene()) {
+                choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
+            } else {
+                Log.w(LOG_TAG, "Frame loop paused after Canvas rendering failure")
+            }
         }
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             renderLoopState.onSurfaceCreated()
+            syncAnimationTimeline()
             updateRenderLoop()
         }
 
@@ -55,8 +61,8 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            animationTimeline.pause(SystemClock.elapsedRealtimeNanos())
             renderLoopState.onSurfaceDestroyed()
-            animationStartNanos = 0L
             stopRenderLoop()
             super.onSurfaceDestroyed(holder)
         }
@@ -64,27 +70,29 @@ class FemmeSouleWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(isVisible: Boolean) {
             super.onVisibilityChanged(isVisible)
             renderLoopState.onVisibilityChanged(isVisible)
-            if (renderLoopState.isVisible) {
-                animationStartNanos = SystemClock.elapsedRealtimeNanos()
-            } else {
-                animationStartNanos = 0L
-            }
+            syncAnimationTimeline()
             updateRenderLoop()
         }
 
         override fun onDestroy() {
+            animationTimeline.pause(SystemClock.elapsedRealtimeNanos())
             renderLoopState.onEngineDestroyed()
-            animationStartNanos = 0L
             stopRenderLoop()
             super.onDestroy()
+        }
+
+        private fun syncAnimationTimeline() {
+            val now = SystemClock.elapsedRealtimeNanos()
+            if (renderLoopState.shouldRender) {
+                animationTimeline.resume(now)
+            } else {
+                animationTimeline.pause(now)
+            }
         }
 
         private fun updateRenderLoop() {
             if (renderLoopState.shouldRender) {
                 choreographer.removeFrameCallback(frameCallback)
-                if (animationStartNanos == 0L) {
-                    animationStartNanos = SystemClock.elapsedRealtimeNanos()
-                }
                 choreographer.postFrameCallback(frameCallback)
             } else {
                 stopRenderLoop()
@@ -95,25 +103,41 @@ class FemmeSouleWallpaperService : WallpaperService() {
             choreographer.removeFrameCallback(frameCallback)
         }
 
-        private fun drawScene() {
-            val canvas = try {
-                surfaceHolder.lockHardwareCanvas()
-            } catch (_: Exception) {
+        private fun drawScene(): Boolean {
+            val holder = surfaceHolder
+            val hardwareCanvas = try {
+                holder.lockHardwareCanvas()
+            } catch (error: Exception) {
+                Log.w(LOG_TAG, "Hardware Canvas unavailable; trying software Canvas", error)
                 null
-            } ?: return
+            }
+            val canvas = hardwareCanvas ?: try {
+                holder.lockCanvas()
+            } catch (error: Exception) {
+                Log.e(LOG_TAG, "Unable to lock software Canvas", error)
+                null
+            } ?: return false
 
+            var rendered = false
+            var posted = false
             try {
-                val t = elapsedAnimationSeconds(
-                    SystemClock.elapsedRealtimeNanos(),
-                    animationStartNanos
-                )
+                val t = animationTimeline.elapsedSeconds(SystemClock.elapsedRealtimeNanos())
                 renderBackground(canvas, t)
                 renderAmbient(canvas, t)
                 renderCharacter(canvas, t)
                 renderForeground(canvas, t)
+                rendered = true
+            } catch (error: Exception) {
+                Log.e(LOG_TAG, "Scene rendering failed", error)
             } finally {
-                surfaceHolder.unlockCanvasAndPost(canvas)
+                try {
+                    holder.unlockCanvasAndPost(canvas)
+                    posted = true
+                } catch (error: Exception) {
+                    Log.e(LOG_TAG, "Unable to post rendered Canvas", error)
+                }
             }
+            return rendered && posted
         }
 
         private fun renderBackground(c: Canvas, t: Float) {
