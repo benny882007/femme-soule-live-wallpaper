@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,13 @@ class WallpaperIntegrationTest {
                 // Advance to the root element.
             }
             assertEquals("wallpaper", parser.name)
+            assertNull(
+                "Do not advertise the launcher as a settings screen",
+                parser.getAttributeValue(
+                    "http://schemas.android.com/apk/res/android",
+                    "settingsActivity"
+                )
+            )
         }
     }
 
