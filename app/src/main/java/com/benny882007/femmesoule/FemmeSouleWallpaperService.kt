@@ -9,7 +9,6 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.os.SystemClock
 import android.util.Log
-import android.view.Choreographer
 import android.service.wallpaper.WallpaperService
 import android.view.SurfaceHolder
 import kotlin.math.sin
@@ -19,16 +18,26 @@ private data class Particle(
     val x: Float, val y: Float, val speed: Float, val radius: Float, val phase: Float
 )
 
-private const val FRAME_INTERVAL_MS = 33L
 private const val LOG_TAG = "FemmeSouleWallpaper"
 
 class FemmeSouleWallpaperService : WallpaperService() {
     override fun onCreateEngine(): Engine = FemmeSouleEngine()
 
     private inner class FemmeSouleEngine : Engine() {
-        private val choreographer = Choreographer.getInstance()
         private val renderLoopState = RenderLoopState()
         private val animationTimeline = AnimationTimeline()
+        private val frameLoop = FrameLoopController(
+            scheduler = ChoreographerFrameScheduler(android.view.Choreographer.getInstance()),
+            canRender = { renderLoopState.shouldRender },
+            renderFrame = {
+                drawScene().also { rendered ->
+                    if (!rendered) {
+                        Log.w(LOG_TAG, "Frame loop paused after Canvas rendering failure")
+                    }
+                }
+            },
+            frameIntervalMillis = 33L
+        )
         private var width = 1f
         private var height = 1f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -54,15 +63,6 @@ class FemmeSouleWallpaperService : WallpaperService() {
         private val particles = List(34) {
             Particle(Random.nextFloat(), Random.nextFloat(), 0.15f + Random.nextFloat() * 0.65f,
                 1.0f + Random.nextFloat() * 2.2f, Random.nextFloat() * 6.28f)
-        }
-
-        private val frameCallback: Choreographer.FrameCallback = Choreographer.FrameCallback {
-            if (!renderLoopState.shouldRender) return@FrameCallback
-            if (drawScene()) {
-                choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
-            } else {
-                Log.w(LOG_TAG, "Frame loop paused after Canvas rendering failure")
-            }
         }
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
@@ -117,16 +117,11 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         private fun updateRenderLoop() {
-            if (renderLoopState.shouldRender) {
-                choreographer.removeFrameCallback(frameCallback)
-                choreographer.postFrameCallback(frameCallback)
-            } else {
-                stopRenderLoop()
-            }
+            frameLoop.update()
         }
 
         private fun stopRenderLoop() {
-            choreographer.removeFrameCallback(frameCallback)
+            frameLoop.stop()
         }
 
         private fun rebuildShaders() {
