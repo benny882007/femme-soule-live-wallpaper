@@ -5,9 +5,16 @@ An unofficial Android live wallpaper fan project for *Drunken Goddess Reflux*.
 ## Current milestone: 0.1.0 foundation
 
 - Native Android application and live wallpaper service.
-- Hardware-accelerated Canvas rendering.
+- Hardware Canvas rendering with a software-Canvas fallback.
 - Animated ambient particles, gentle idle motion, and a stylized temporary placeholder character.
-- GitHub Actions debug APK build and test job.
+- Visibility- and surface-gated frame scheduling, with animation time preserved across pause/resume.
+- GitHub Actions debug APK build, JVM tests, and emulator smoke tests.
+
+### Feature status
+
+**Implemented:** system wallpaper preview/chooser launch with unavailable-handler fallback; animated placeholder scene; bounded visible-only render loop; cached paths and shaders; pause/resume timeline; launcher offset notifications disabled because parallax is not implemented.
+
+**Not implemented yet:** launcher-page parallax, touch interaction, device-tilt response, user-facing animation intensity/reduced-motion settings, and faithful Femme Soule character artwork. These are not available features in the current build.
 
 > **Artwork status:** The current character is an original placeholder, not official Femme Soule artwork. A faithful version requires a properly sourced layered character illustration. See [docs/ARTWORK.md](docs/ARTWORK.md).
 
@@ -41,7 +48,7 @@ The GitHub Actions workflow builds and publishes the debug APK as a downloadable
 
 ## Battery and performance
 
-The renderer draws only while the wallpaper is visible, targets approximately 30 FPS, and uses the hardware canvas. It does not request network, location, storage, or background execution permissions.
+The renderer schedules continuous frames only while the wallpaper is visible and the surface is ready, targets approximately 30 FPS, prefers the hardware canvas, and falls back to a software canvas if hardware locking fails. It does not request network, location, storage, or background execution permissions.
 
 ## Licensing
 
