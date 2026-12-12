@@ -2,6 +2,7 @@ package com.benny882007.femmesoule
 
 import android.app.Activity
 import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
@@ -9,6 +10,7 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,7 +30,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "PANDEMONIUM · LIVE WALLPAPER\n\nАтмосферная сцена с мягкой фоновой анимацией и свечением."
+            text = "PANDEMONIUM · LIVE WALLPAPER\\n\\nАтмосферная сцена с мягкой фоновой анимацией и свечением."
             textSize = 15f
             setTextColor(0xFFE5D6E4.toInt())
             gravity = Gravity.CENTER
@@ -36,18 +38,10 @@ class MainActivity : Activity() {
         }
         val apply = Button(this).apply {
             text = "Установить живые обои"
-            setOnClickListener {
-                val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-                    putExtra(
-                        WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
-                        ComponentName(this@MainActivity, FemmeSouleWallpaperService::class.java)
-                    )
-                }
-                startActivity(intent)
-            }
+            setOnClickListener { openWallpaperPicker() }
         }
         val note = TextView(this).apply {
-            text = "Версия 0.1 · Предварительная графика\nДля точного образа персонажа потребуется подготовить и добавить послойный арт."
+            text = "Версия 0.1 · Предварительная графика\\nДля точного образа персонажа потребуется подготовить и добавить послойный арт."
             textSize = 12f
             setTextColor(0xFFBBAABB.toInt())
             gravity = Gravity.CENTER
@@ -59,5 +53,49 @@ class MainActivity : Activity() {
         layout.addView(apply)
         layout.addView(note)
         setContentView(layout)
+    }
+
+    private fun openWallpaperPicker() {
+        val wallpaperComponent = ComponentName(this, FemmeSouleWallpaperService::class.java)
+        val previewIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, wallpaperComponent)
+        }
+        val chooserIntent = Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER).apply {
+            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, wallpaperComponent)
+        }
+
+        val target = selectWallpaperLaunchTarget(
+            directPreviewAvailable = previewIntent.resolveActivity(packageManager) != null,
+            chooserAvailable = chooserIntent.resolveActivity(packageManager) != null
+        )
+
+        when (target) {
+            WallpaperLaunchTarget.DIRECT_PREVIEW -> {
+                try {
+                    startActivity(previewIntent)
+                } catch (_: ActivityNotFoundException) {
+                    launchSystemChooser(chooserIntent)
+                } catch (_: SecurityException) {
+                    launchSystemChooser(chooserIntent)
+                }
+            }
+
+            WallpaperLaunchTarget.SYSTEM_CHOOSER -> launchSystemChooser(chooserIntent)
+            WallpaperLaunchTarget.UNAVAILABLE -> showPickerUnavailableMessage()
+        }
+    }
+
+    private fun launchSystemChooser(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            showPickerUnavailableMessage()
+        } catch (_: SecurityException) {
+            showPickerUnavailableMessage()
+        }
+    }
+
+    private fun showPickerUnavailableMessage() {
+        Toast.makeText(this, R.string.wallpaper_picker_unavailable, Toast.LENGTH_LONG).show()
     }
 }
