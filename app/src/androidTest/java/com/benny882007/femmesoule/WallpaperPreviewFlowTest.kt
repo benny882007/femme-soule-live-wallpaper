@@ -48,8 +48,8 @@ class WallpaperPreviewFlowTest {
             context.startActivity(previewIntent)
 
             assertTrue(
-                "System preview did not open a new window",
-                device.waitForWindowUpdate(null, 10_000)
+                "System preview did not replace the app's foreground window",
+                device.wait(Until.gone(By.pkg(context.packageName)), 10_000)
             )
             assertNotEquals(
                 "Preview intent did not leave the app's launcher activity",
