@@ -3,4 +3,5 @@
     <string name="app_name">Femme Soule — Live Wallpaper</string>
     <string name="wallpaper_name">Femme Soule — Pandemonium</string>
     <string name="wallpaper_description">Атмосферные живые обои с анимированной сценой Pandemonium.</string>
+    <string name="wallpaper_picker_unavailable">На этом устройстве нет системного средства для предпросмотра или выбора живых обоев.</string>
 </resources>
