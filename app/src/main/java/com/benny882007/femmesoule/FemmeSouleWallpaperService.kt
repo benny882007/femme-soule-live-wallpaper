@@ -32,6 +32,25 @@ class FemmeSouleWallpaperService : WallpaperService() {
         private var width = 1f
         private var height = 1f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var backgroundShader: LinearGradient? = null
+        private var ambientGlowShader: RadialGradient? = null
+        private var faceShader: LinearGradient? = null
+        private val hairPath = Path().apply {
+            moveTo(-112f, -125f); quadTo(-150f, -205f, -83f, -226f)
+            quadTo(-68f, -276f, -28f, -240f); quadTo(12f, -286f, 48f, -234f)
+            quadTo(105f, -260f, 119f, -180f); quadTo(145f, -88f, 112f, 36f)
+            quadTo(82f, 115f, 62f, 132f); lineTo(-68f, 132f)
+            quadTo(-126f, 60f, -112f, -125f); close()
+        }
+        private val hornsPath = Path().apply {
+            moveTo(-72f, -205f); quadTo(-111f, -270f, -52f, -246f); lineTo(-34f, -198f); close()
+            moveTo(55f, -207f); quadTo(98f, -276f, 108f, -220f); lineTo(76f, -185f); close()
+        }
+        private val dressPath = Path().apply {
+            moveTo(-42f, -22f); quadTo(-82f, 12f, -92f, 100f)
+            lineTo(-128f, 255f); quadTo(0f, 292f, 128f, 255f)
+            lineTo(92f, 100f); quadTo(82f, 12f, 42f, -22f); close()
+        }
         private val particles = List(34) {
             Particle(Random.nextFloat(), Random.nextFloat(), 0.15f + Random.nextFloat() * 0.65f,
                 1.0f + Random.nextFloat() * 2.2f, Random.nextFloat() * 6.28f)
@@ -57,6 +76,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
             super.onSurfaceChanged(holder, format, w, h)
             width = w.toFloat().coerceAtLeast(1f)
             height = h.toFloat().coerceAtLeast(1f)
+            rebuildShaders()
             drawScene()
         }
 
@@ -103,6 +123,23 @@ class FemmeSouleWallpaperService : WallpaperService() {
             choreographer.removeFrameCallback(frameCallback)
         }
 
+        private fun rebuildShaders() {
+            backgroundShader = LinearGradient(
+                0f, 0f, width, height,
+                intArrayOf(0xFF160D20.toInt(), 0xFF40213D.toInt(), 0xFF100B18.toInt()),
+                null, Shader.TileMode.CLAMP
+            )
+            ambientGlowShader = RadialGradient(
+                width * 0.52f, height * 0.37f, width * 0.72f,
+                intArrayOf(0x667F3B70, 0x223A1C42, Color.TRANSPARENT),
+                null, Shader.TileMode.CLAMP
+            )
+            faceShader = LinearGradient(
+                -65f, -175f, 65f, 5f,
+                0xFFFFD5E6.toInt(), 0xFFE79BBC.toInt(), Shader.TileMode.CLAMP
+            )
+        }
+
         private fun drawScene(): Boolean {
             val holder = surfaceHolder
             val hardwareCanvas = try {
@@ -121,6 +158,9 @@ class FemmeSouleWallpaperService : WallpaperService() {
             var rendered = false
             var posted = false
             try {
+                if (backgroundShader == null || ambientGlowShader == null || faceShader == null) {
+                    rebuildShaders()
+                }
                 val t = animationTimeline.elapsedSeconds(SystemClock.elapsedRealtimeNanos())
                 renderBackground(canvas, t)
                 renderAmbient(canvas, t)
@@ -141,19 +181,11 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         private fun renderBackground(c: Canvas, t: Float) {
-            paint.shader = LinearGradient(
-                0f, 0f, width, height,
-                intArrayOf(0xFF160D20.toInt(), 0xFF40213D.toInt(), 0xFF100B18.toInt()),
-                null, Shader.TileMode.CLAMP
-            )
+            paint.shader = backgroundShader
             c.drawRect(0f, 0f, width, height, paint)
             paint.shader = null
 
-            paint.shader = RadialGradient(
-                width * 0.52f, height * 0.37f, width * 0.72f,
-                intArrayOf(0x667F3B70, 0x223A1C42, Color.TRANSPARENT),
-                null, Shader.TileMode.CLAMP
-            )
+            paint.shader = ambientGlowShader
             c.drawRect(0f, 0f, width, height, paint)
             paint.shader = null
 
@@ -189,24 +221,12 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
             // Hair silhouette and horn shapes — temporary original placeholder art.
             paint.color = 0xFF9B477F.toInt()
-            val hair = Path().apply {
-                moveTo(-112f, -125f); quadTo(-150f, -205f, -83f, -226f)
-                quadTo(-68f, -276f, -28f, -240f); quadTo(12f, -286f, 48f, -234f)
-                quadTo(105f, -260f, 119f, -180f); quadTo(145f, -88f, 112f, 36f)
-                quadTo(82f, 115f, 62f, 132f); lineTo(-68f, 132f)
-                quadTo(-126f, 60f, -112f, -125f); close()
-            }
-            c.drawPath(hair, paint)
+            c.drawPath(hairPath, paint)
 
             paint.color = 0xFFE9A7C9.toInt()
-            val horns = Path().apply {
-                moveTo(-72f, -205f); quadTo(-111f, -270f, -52f, -246f); lineTo(-34f, -198f); close()
-                moveTo(55f, -207f); quadTo(98f, -276f, 108f, -220f); lineTo(76f, -185f); close()
-            }
-            c.drawPath(horns, paint)
+            c.drawPath(hornsPath, paint)
 
-            paint.shader = LinearGradient(-65f, -175f, 65f, 5f,
-                0xFFFFD5E6.toInt(), 0xFFE79BBC.toInt(), Shader.TileMode.CLAMP)
+            paint.shader = faceShader
             c.drawOval(-69f, -190f, 69f, -20f, paint)
             paint.shader = null
 
@@ -221,12 +241,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
             // Dark dress silhouette.
             paint.color = 0xFF211522.toInt()
-            val dress = Path().apply {
-                moveTo(-42f, -22f); quadTo(-82f, 12f, -92f, 100f)
-                lineTo(-128f, 255f); quadTo(0f, 292f, 128f, 255f)
-                lineTo(92f, 100f); quadTo(82f, 12f, 42f, -22f); close()
-            }
-            c.drawPath(dress, paint)
+            c.drawPath(dressPath, paint)
             paint.color = 0xFFB85D91.toInt()
             c.drawLine(-42f, -18f, 0f, 56f, paint)
             c.drawLine(42f, -18f, 0f, 56f, paint)
@@ -235,7 +250,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = 3f
             paint.color = 0x668F4D83
-            c.drawPath(hair, paint)
+            c.drawPath(hairPath, paint)
             paint.style = Paint.Style.FILL
             c.restore()
         }
