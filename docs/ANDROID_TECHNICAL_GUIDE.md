@@ -135,7 +135,7 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | 26 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
+| Tests | 28 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation tests
@@ -195,7 +195,7 @@ observing the behavior on the device; do not infer it from a successful build.
 
 ## 10. Unit-test baseline and CI verification
 
-The current JVM suite contains 26 JUnit tests across five classes:
+The current JVM suite contains 28 JUnit tests across five classes:
 
 - `AnimationClockTest` — 4 tests for inactive timestamps, nanosecond conversion,
   and negative intervals.
@@ -203,8 +203,9 @@ The current JVM suite contains 26 JUnit tests across five classes:
   idempotent transitions, and negative intervals.
 - `RenderLoopStateTest` — 6 tests for visibility, surface readiness,
   destroy/recreate, idempotent events, and permanent Engine destruction.
-- `FrameLoopControllerTest` — 7 tests for single-callback scheduling, render
-  gating, delayed successors, cancellation, and failed rendering.
+- `FrameLoopControllerTest` — 9 tests for single-callback scheduling, render
+  gating, delayed successors, cancellation, failed rendering, and stale callbacks
+  arriving after stop/restart.
 - `WallpaperLaunchTargetTest` — 3 tests for direct preview, chooser fallback,
   and unavailable handlers.
 
@@ -212,18 +213,21 @@ These JVM tests validate deterministic logic without Android framework schedulin
 The instrumentation suite adds three Android tests described above.
 
 **Latest CI verification (2026-12-12):** workflow run
-[48957491275](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48957491275),
-commit `1f9d2f3e3ba9720e326f766746de60d52addbe65`, completed successfully.
+[48965179486](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48965179486),
+commit `63430baeefd4e04fe530aa1a423bf2682d7050eb`, completed successfully.
+This run verifies the stale-callback guard added to `FrameLoopController`.
 The archived test reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
-- `:app:testDebugUnitTest` — 26 tests, 0 failures, 0 errors, 0 skipped.
+- `:app:testDebugUnitTest` — 28 tests, 0 failures, 0 errors, 0 skipped.
 - `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
+- Total — 31 tests, 0 failures, 0 errors, 0 skipped.
+- `FrameLoopControllerTest` — 9/9 passed, including both stale-callback regression tests.
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
   on the API 35 emulator; it was not skipped in this run.
 - Test report artifact `android-test-reports` — artifact ID
-  `16609658595`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16609438875`.
+  `16613033239`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16612978478`.
 
 The preview test's Logcat records the system wallpaper preview reporting its
 Engine shown and updating the wallpaper surface. This confirms that the
