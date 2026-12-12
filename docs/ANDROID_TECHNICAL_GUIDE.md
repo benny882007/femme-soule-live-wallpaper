@@ -1,6 +1,6 @@
 # Android live wallpaper: engineering guide
 
-**Reviewed:** 2026-12-11  
+**Reviewed:** 2026-12-12  
 **Scope:** this repository's native Kotlin `WallpaperService` implementation.  
 **Authority:** Android platform/API documentation and official Android build documentation. This file is an implementation guide, not a substitute for the linked API contracts.
 
@@ -135,33 +135,38 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, and wallpaper launch-target selection | Keep Choreographer scheduling/cancellation and system-owned Engine callbacks covered by instrumentation or device-level checks |
+| Tests | 26 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
-## 9. Android instrumentation smoke tests
+## 9. Android instrumentation tests
 
-The emulator-backed `connectedDebugAndroidTest` task checks the installed debug
-application on an API 35 Google APIs emulator.
+The emulator-backed `connectedDebugAndroidTest` task runs on an API 35 Google APIs
+emulator. Current instrumentation coverage consists of three tests:
 
-Current instrumentation coverage:
-- The wallpaper service is present in the installed package, is exported, and
-  declares the required `BIND_WALLPAPER` permission.
-- The service exposes the wallpaper XML metadata and that resource has the
-  expected `wallpaper` root element.
-- The launcher activity can be created and displays a content view.
+- The wallpaper service is present in the installed package, is exported, declares
+  `BIND_WALLPAPER`, and exposes valid wallpaper XML metadata.
+- The launcher Activity can be created and displays a content view.
+- `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` launches the
+  app, resolves and opens the system live-wallpaper preview for this service,
+  verifies that the app leaves the foreground, then presses Back and verifies
+  return to the app.
 
-These are package/launch smoke tests. They do **not** drive the system wallpaper
-picker, create a system-owned wallpaper Engine, or prove visibility/surface
-callback ordering, preview-vs-active concurrency, or callback cancellation.
-Those lifecycle guarantees still require a dedicated device-level test harness
-or manual verification through the Android wallpaper picker. Do not treat
-successful instrumentation smoke tests as lifecycle coverage.
+The preview-flow test uses an assumption if the emulator image has no compatible
+system wallpaper picker. Such an environment reports the test as **skipped**, not
+passed. Inspect the instrumentation XML report and its `skipped` count; a green
+Gradle job alone is insufficient to establish that the preview flow ran.
+
+The current preview test verifies system navigation into and out of the preview.
+It does not prove that the rendered scene is visually correct, that the wallpaper
+was applied, that preview and active Engine instances coexist, or that every
+visibility/surface callback ordering is safe. Those still require physical-device
+checks or a more complete lifecycle harness.
 
 ### Manual system-lifecycle acceptance procedure
 
 Run this on a physical Android device and record the device model, Android
-version, launcher, and result for each step. The CI emulator smoke tests do not
-replace this procedure.
+version, launcher, and result for each step. The CI emulator preview test does
+not replace this procedure.
 
 1. Launch the app and tap **Установить живые обои**. Confirm Android opens the
    system live-wallpaper preview for Femme Soule rather than silently changing
@@ -190,28 +195,46 @@ observing the behavior on the device; do not infer it from a successful build.
 
 ## 10. Unit-test baseline and CI verification
 
-The animation-time calculation is extracted into the Android-independent `elapsedAnimationSeconds(nowNanos, startNanos)` function and is used by the wallpaper renderer. Its four JUnit 4 tests cover:
+The current JVM suite contains 26 JUnit tests across five classes:
 
-- An inactive animation (`startNanos == 0`) returns zero.
-- A normal monotonic interval is converted from nanoseconds to seconds.
-- A negative elapsed interval is clamped to zero.
-- A negative start timestamp is treated as inactive.
+- `AnimationClockTest` — 4 tests for inactive timestamps, nanosecond conversion,
+  and negative intervals.
+- `AnimationTimelineTest` — 6 tests for start/advance, pause/resume accumulation,
+  idempotent transitions, and negative intervals.
+- `RenderLoopStateTest` — 6 tests for visibility, surface readiness,
+  destroy/recreate, idempotent events, and permanent Engine destruction.
+- `FrameLoopControllerTest` — 7 tests for single-callback scheduling, render
+  gating, delayed successors, cancellation, and failed rendering.
+- `WallpaperLaunchTargetTest` — 3 tests for direct preview, chooser fallback,
+  and unavailable handlers.
 
-The engine's render-loop gate is separately extracted into the Android-independent `RenderLoopState` class. Its four JUnit 4 tests cover: rendering only when visible and the surface is ready; stopping and restarting across visibility changes; stopping and restarting across surface destruction/recreation; and permanently refusing rendering after Engine destruction. `AnimationTimelineTest` covers accumulated pause/resume behavior, and `WallpaperLaunchTargetTest` covers direct-preview/chooser/unavailable target selection. These tests validate pure logic only; they do not prove that Choreographer callbacks are scheduled or cancelled correctly.
+These JVM tests validate deterministic logic without Android framework scheduling.
+The instrumentation suite adds three Android tests described above.
 
-**Latest CI verification before the current visual-fix batch (2026-12-12):** workflow run [48932507590](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48932507590), commit `fe6ecaaaa1f35f5d91cae206a90cc66ceaddc187`, completed successfully. Build, JVM tests, instrumentation job, and APK upload succeeded. The preview-flow instrumentation test was reported as `SKIPPED` because the emulator did not expose a compatible system preview handler; therefore this run does not verify the system wallpaper preview. Earlier CI runs are historical and should not be treated as verification of the latest source.
+**Latest CI verification (2026-12-12):** workflow run
+[48957491275](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48957491275),
+commit `1f9d2f3e3ba9720e326f766746de60d52addbe65`, completed successfully.
+The archived test reports were downloaded and inspected:
 
-**CI verification (2026-12-12):** workflow run [48797970651](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48797970651), commit `d9eb70b`, completed successfully. The logs confirm:
 - `:app:assembleDebug` — successful.
-- `:app:testDebugUnitTest` — successful.
-- Emulator API 35 booted; `:app:connectedDebugAndroidTest` started two instrumentation tests and completed successfully.
-- Debug APK artifact `femme-soule-live-wallpaper-debug` was uploaded (artifact ID `16529088219`).
+- `:app:testDebugUnitTest` — 26 tests, 0 failures, 0 errors, 0 skipped.
+- `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
+- `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
+  on the API 35 emulator; it was not skipped in this run.
+- Test report artifact `android-test-reports` — artifact ID
+  `16609658595`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16609438875`.
 
-The instrumentation task success confirms the two current smoke tests completed without test failures. This validates JVM logic, package registration/metadata, Activity launch, and debug packaging. It does **not** exercise the system wallpaper picker, prove real Engine lifecycle transitions, frame pacing, physical-device rendering, or power use.
+The preview test's Logcat records the system wallpaper preview reporting its
+Engine shown and updating the wallpaper surface. This confirms that the
+system-owned preview flow reached the wallpaper service on this emulator. It
+does **not** establish visual fidelity, physical-device behavior, successful
+application as the active wallpaper, concurrent preview/active Engine safety,
+frame pacing, or power use.
 
-Earlier JVM/build runs:
-- [Run 48744490319](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744490319)
-- [Run 48744496626](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48744496626)
+Earlier CI runs are historical and should not be treated as verification of
+the current source. Always check the run's commit SHA and inspect test reports
+when a test can be skipped by an environment assumption.
 
 ## 11. Definition of done for the renderer
 
