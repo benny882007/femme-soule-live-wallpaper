@@ -70,7 +70,7 @@ These are separate input mechanisms and must be implemented deliberately.
 ### Launcher/page offsets
 
 - `Engine.onOffsetsChanged(...)` reports wallpaper movement within its host container; it is appropriate for subtle launcher-page parallax.
-- Offset callbacks are enabled by default. If the wallpaper does not use them, disable notifications with `setOffsetNotificationsEnabled(false)` as a small optimization.
+- Offset callbacks are enabled by default. This implementation does not use launcher-page parallax and disables offset notifications in `Engine.onCreate()` with `setOffsetNotificationsEnabled(false)`. Re-enable them only when `onOffsetsChanged()` is implemented.
 - Do not confuse launcher page offsets with device tilt or gyroscope input.
 
 ### Touch
@@ -132,10 +132,10 @@ This section describes the source currently in this repository; it is not a clai
 | Canvas | Hardware Canvas, unlock in `finally`, full frame redrawn | Keep hardware-operation compatibility and diagnostics |
 | Timing | One-shot Choreographer callback with 33 ms delay; elapsed time uses monotonic clock | Measure actual frame pacing and dropped frames on device |
 | Touch | Not enabled | Add only with a defined interaction and tests |
-| Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
+| Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | Four JVM tests cover animation-clock calculation; four more cover the pure render-loop lifecycle gate (`RenderLoopState`) | Keep Choreographer scheduling/cancellation and system-owned Engine callbacks covered by instrumentation or device-level checks |
+| Tests | JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, and wallpaper launch-target selection | Keep Choreographer scheduling/cancellation and system-owned Engine callbacks covered by instrumentation or device-level checks |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation smoke tests
@@ -197,9 +197,9 @@ The animation-time calculation is extracted into the Android-independent `elapse
 - A negative elapsed interval is clamped to zero.
 - A negative start timestamp is treated as inactive.
 
-The engine's render-loop gate is separately extracted into the Android-independent `RenderLoopState` class. Its four JUnit 4 tests cover: rendering only when visible and the surface is ready; stopping and restarting across visibility changes; stopping and restarting across surface destruction/recreation; and permanently refusing rendering after Engine destruction. These tests validate the pure state gate only; they do not prove that Choreographer callbacks are scheduled or cancelled correctly.
+The engine's render-loop gate is separately extracted into the Android-independent `RenderLoopState` class. Its four JUnit 4 tests cover: rendering only when visible and the surface is ready; stopping and restarting across visibility changes; stopping and restarting across surface destruction/recreation; and permanently refusing rendering after Engine destruction. `AnimationTimelineTest` covers accumulated pause/resume behavior, and `WallpaperLaunchTargetTest` covers direct-preview/chooser/unavailable target selection. These tests validate pure logic only; they do not prove that Choreographer callbacks are scheduled or cancelled correctly.
 
-**Latest CI verification (2026-12-12):** workflow run [48924457070](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48924457070), commit `31be3fef`, completed successfully on its retry after a transient Android Emulator SDK archive-download failure. The successful retry completed APK build, JVM unit tests, API 35 emulator boot, both instrumentation smoke tests, and APK artifact upload. Artifact ID `16596161512`; APK SHA-256 `01a4ab138d2f5b8e25c7bb2660f354580d9208395815eea236240e8671de9260`.
+**Latest CI verification before the current visual-fix batch (2026-12-12):** workflow run [48932507590](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48932507590), commit `fe6ecaaaa1f35f5d91cae206a90cc66ceaddc187`, completed successfully. Build, JVM tests, instrumentation job, and APK upload succeeded. The preview-flow instrumentation test was reported as `SKIPPED` because the emulator did not expose a compatible system preview handler; therefore this run does not verify the system wallpaper preview. Earlier CI runs are historical and should not be treated as verification of the latest source.
 
 **CI verification (2026-12-12):** workflow run [48797970651](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48797970651), commit `d9eb70b`, completed successfully. The logs confirm:
 - `:app:assembleDebug` — successful.
