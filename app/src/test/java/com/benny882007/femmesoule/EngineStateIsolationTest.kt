@@ -71,10 +71,10 @@ class EngineStateIsolationTest {
         active.show(1_000_000_000L)
 
         preview.destroy(2_000_000_000L)
-        preview.scheduler.dispatchNext()
         active.scheduler.dispatchNext()
 
         assertEquals(0, preview.renderedFrames)
+        assertEquals(0, preview.scheduler.pendingCount)
         assertEquals(1, active.renderedFrames)
         assertTrue(active.lifecycle.shouldRender)
         assertEquals(1, active.scheduler.pendingCount)
