@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
+import android.util.TypedValue
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -19,7 +20,9 @@ class MainActivity : Activity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(32, 40, 32, 40)
+            val horizontal = dp(32)
+            val vertical = dp(40)
+            setPadding(horizontal, vertical, horizontal, vertical)
             setBackgroundColor(0xFF170D20.toInt())
         }
 
@@ -30,7 +33,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         val subtitle = TextView(this).apply {
-            text = "PANDEMONIUM · LIVE WALLPAPER\\n\\nАтмосферная сцена с мягкой фоновой анимацией и свечением."
+            text = "PANDEMONIUM · LIVE WALLPAPER\n\nАтмосферная сцена с мягкой фоновой анимацией и свечением."
             textSize = 15f
             setTextColor(0xFFE5D6E4.toInt())
             gravity = Gravity.CENTER
@@ -41,7 +44,7 @@ class MainActivity : Activity() {
             setOnClickListener { openWallpaperPicker() }
         }
         val note = TextView(this).apply {
-            text = "Версия 0.1 · Предварительная графика\\nДля точного образа персонажа потребуется подготовить и добавить послойный арт."
+            text = "Версия 0.1 · Предварительная графика\nДля точного образа персонажа потребуется подготовить и добавить послойный арт."
             textSize = 12f
             setTextColor(0xFFBBAABB.toInt())
             gravity = Gravity.CENTER
@@ -54,6 +57,12 @@ class MainActivity : Activity() {
         layout.addView(note)
         setContentView(layout)
     }
+
+    private fun dp(value: Int): Int = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        value.toFloat(),
+        resources.displayMetrics
+    ).toInt()
 
     private fun openWallpaperPicker() {
         val wallpaperComponent = ComponentName(this, FemmeSouleWallpaperService::class.java)
