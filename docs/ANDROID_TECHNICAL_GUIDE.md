@@ -135,7 +135,7 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | No custom offset behavior | Implement `onOffsetsChanged` or disable unused notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | Four JVM tests cover animation-clock calculation; four more cover the render-loop lifecycle gate | Keep scheduler/system callbacks covered by instrumentation or device-level checks |
+| Tests | Four JVM tests cover animation-clock calculation; four more cover the pure render-loop lifecycle gate (`RenderLoopState`) | Keep Choreographer scheduling/cancellation and system-owned Engine callbacks covered by instrumentation or device-level checks |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation smoke tests
@@ -196,6 +196,10 @@ The animation-time calculation is extracted into the Android-independent `elapse
 - A normal monotonic interval is converted from nanoseconds to seconds.
 - A negative elapsed interval is clamped to zero.
 - A negative start timestamp is treated as inactive.
+
+The engine's render-loop gate is separately extracted into the Android-independent `RenderLoopState` class. Its four JUnit 4 tests cover: rendering only when visible and the surface is ready; stopping and restarting across visibility changes; stopping and restarting across surface destruction/recreation; and permanently refusing rendering after Engine destruction. These tests validate the pure state gate only; they do not prove that Choreographer callbacks are scheduled or cancelled correctly.
+
+**Latest CI verification (2026-12-12):** workflow run [48924457070](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48924457070), commit `31be3fef`, completed successfully on its retry after a transient Android Emulator SDK archive-download failure. The successful retry completed APK build, JVM unit tests, API 35 emulator boot, both instrumentation smoke tests, and APK artifact upload. Artifact ID `16596161512`; APK SHA-256 `01a4ab138d2f5b8e25c7bb2660f354580d9208395815eea236240e8671de9260`.
 
 **CI verification (2026-12-12):** workflow run [48797970651](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48797970651), commit `d9eb70b`, completed successfully. The logs confirm:
 - `:app:assembleDebug` — successful.
