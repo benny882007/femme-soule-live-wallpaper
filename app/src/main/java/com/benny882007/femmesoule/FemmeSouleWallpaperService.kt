@@ -65,6 +65,12 @@ class FemmeSouleWallpaperService : WallpaperService() {
             }
         }
 
+        override fun onCreate(surfaceHolder: SurfaceHolder) {
+            super.onCreate(surfaceHolder)
+            // Launcher-page parallax is not implemented.
+            setOffsetNotificationsEnabled(false)
+        }
+
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             renderLoopState.onSurfaceCreated()
@@ -236,18 +242,21 @@ class FemmeSouleWallpaperService : WallpaperService() {
             c.drawOval(-42f, -105f, -10f, -105f + 18f * blink, paint)
             c.drawOval(10f, -105f, 42f, -105f + 18f * blink, paint)
             paint.color = 0xFF17101D.toInt()
-            c.drawCircle(-26f, -98f, 5f, paint)
-            c.drawCircle(26f, -98f, 5f, paint)
+            if (blink > 0.5f) {
+                c.drawCircle(-26f, -98f, 5f, paint)
+                c.drawCircle(26f, -98f, 5f, paint)
+            }
 
             // Dark dress silhouette.
             paint.color = 0xFF211522.toInt()
             c.drawPath(dressPath, paint)
             paint.color = 0xFFB85D91.toInt()
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2.5f
             c.drawLine(-42f, -18f, 0f, 56f, paint)
             c.drawLine(42f, -18f, 0f, 56f, paint)
 
             // Soft rim light.
-            paint.style = Paint.Style.STROKE
             paint.strokeWidth = 3f
             paint.color = 0x668F4D83
             c.drawPath(hairPath, paint)
@@ -262,10 +271,10 @@ class FemmeSouleWallpaperService : WallpaperService() {
             paint.textAlign = Paint.Align.CENTER
             paint.textSize = width * 0.045f
             paint.letterSpacing = 0.18f
-            c.drawText("PANDEMONIUM", width * 0.5f, height * 0.955f, paint)
+            c.drawText("PANDEMONIUM", width * 0.5f, height * 0.925f, paint)
             paint.textSize = width * 0.022f
             paint.color = 0xFFB88BAE.toInt()
-            c.drawText("A QUIET NIGHT WITH FEMME SOULE", width * 0.5f, height * 0.977f, paint)
+            c.drawText("A QUIET NIGHT WITH FEMME SOULE", width * 0.5f, height * 0.948f, paint)
             paint.letterSpacing = 0f
         }
 
