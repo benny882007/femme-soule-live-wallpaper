@@ -83,7 +83,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
             width = w.toFloat().coerceAtLeast(1f)
             height = h.toFloat().coerceAtLeast(1f)
             rebuildShaders()
-            drawScene()
+            updateRenderLoop()
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
