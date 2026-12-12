@@ -25,8 +25,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
     private inner class FemmeSouleEngine : Engine() {
         private val choreographer = Choreographer.getInstance()
-        private var visible = false
-        private var surfaceReady = false
+        private val renderLoopState = RenderLoopState()
         private var animationStartNanos = 0L
         private var width = 1f
         private var height = 1f
@@ -44,7 +43,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
-            surfaceReady = true
+            renderLoopState.onSurfaceCreated()
             updateRenderLoop()
         }
 
@@ -56,7 +55,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
-            surfaceReady = false
+            renderLoopState.onSurfaceDestroyed()
             animationStartNanos = 0L
             stopRenderLoop()
             super.onSurfaceDestroyed(holder)
@@ -64,7 +63,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
 
         override fun onVisibilityChanged(isVisible: Boolean) {
             super.onVisibilityChanged(isVisible)
-            visible = isVisible
+            renderLoopState.onVisibilityChanged(isVisible)
             if (visible) {
                 animationStartNanos = SystemClock.elapsedRealtimeNanos()
             } else {
@@ -74,15 +73,14 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
-            visible = false
-            surfaceReady = false
+            renderLoopState.onEngineDestroyed()
             animationStartNanos = 0L
             stopRenderLoop()
             super.onDestroy()
         }
 
         private fun updateRenderLoop() {
-            if (visible && surfaceReady) {
+            if (renderLoopState.shouldRender) {
                 choreographer.removeFrameCallback(frameCallback)
                 if (animationStartNanos == 0L) {
                     animationStartNanos = SystemClock.elapsedRealtimeNanos()
