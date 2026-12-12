@@ -20,16 +20,7 @@ internal class FrameLoopController(
     private val renderFrame: () -> Boolean,
     private val frameIntervalMillis: Long
 ) {
-    private var framePending = false
-
-    private val frameTask = FrameTask {
-        framePending = false
-        if (!canRender()) return@FrameTask
-
-        if (renderFrame() && canRender()) {
-            schedule(delayed = true)
-        }
-    }
+    private var pendingTask: FrameTask? = null
 
     fun update() {
         if (!canRender()) {
@@ -40,20 +31,34 @@ internal class FrameLoopController(
     }
 
     fun stop() {
-        if (framePending) {
-            scheduler.remove(frameTask)
-            framePending = false
-        }
+        val task = pendingTask ?: return
+        // Clear ownership before removing: a callback already dequeued by the
+        // platform must become stale immediately, even if rendering restarts.
+        pendingTask = null
+        scheduler.remove(task)
     }
 
     private fun schedule(delayed: Boolean) {
-        if (framePending || !canRender()) return
+        if (pendingTask != null || !canRender()) return
 
-        framePending = true
+        lateinit var task: FrameTask
+        task = FrameTask {
+            // A callback can race with remove()/restart(). Only the currently
+            // owned task may render or mutate the controller's pending state.
+            if (pendingTask !== task) return@FrameTask
+            pendingTask = null
+
+            if (!canRender()) return@FrameTask
+            if (renderFrame() && canRender()) {
+                schedule(delayed = true)
+            }
+        }
+
+        pendingTask = task
         if (delayed) {
-            scheduler.postDelayed(frameTask, frameIntervalMillis)
+            scheduler.postDelayed(task, frameIntervalMillis)
         } else {
-            scheduler.post(frameTask)
+            scheduler.post(task)
         }
     }
 }

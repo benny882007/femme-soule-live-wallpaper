@@ -2,6 +2,7 @@ package com.benny882007.femmesoule
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -136,5 +137,52 @@ class FrameLoopControllerTest {
 
         assertEquals(0, scheduler.delayedPosts)
         assertFalse(scheduler.pending != null)
+    }
+
+    @Test
+    fun staleCallbackCannotConsumeFrameScheduledAfterStopAndRestart() {
+        val scheduler = FakeScheduler()
+        var renders = 0
+        val controller = FrameLoopController(
+            scheduler, { true }, { renders++; true }, 33L
+        )
+
+        controller.update()
+        val staleTask = scheduler.pending!!
+        controller.stop()
+        controller.update()
+        val currentTask = scheduler.pending!!
+
+        assertFalse(staleTask === currentTask)
+        staleTask.run()
+
+        assertEquals(0, renders)
+        assertSame(currentTask, scheduler.pending)
+
+        scheduler.dispatch()
+        assertEquals(1, renders)
+        assertEquals(1, scheduler.delayedPosts)
+    }
+
+    @Test
+    fun staleCallbackAfterStopCannotRestartLoopWhenGateReopens() {
+        val scheduler = FakeScheduler()
+        var allowed = true
+        var renders = 0
+        val controller = FrameLoopController(
+            scheduler, { allowed }, { renders++; true }, 33L
+        )
+
+        controller.update()
+        val staleTask = scheduler.pending!!
+        controller.stop()
+        allowed = false
+        controller.update()
+        allowed = true
+        staleTask.run()
+
+        assertEquals(0, renders)
+        assertFalse(scheduler.pending != null)
+        assertEquals(1, scheduler.immediatePosts)
     }
 }

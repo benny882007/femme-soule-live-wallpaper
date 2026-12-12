@@ -9,10 +9,19 @@ internal class ChoreographerFrameScheduler(
 ) : FrameScheduler {
     private val callbacks = IdentityHashMap<FrameTask, Choreographer.FrameCallback>()
 
-    private fun callbackFor(task: FrameTask): Choreographer.FrameCallback =
-        callbacks.getOrPut(task) {
-            Choreographer.FrameCallback { task.run() }
+    private fun callbackFor(task: FrameTask): Choreographer.FrameCallback {
+        callbacks[task]?.let { return it }
+
+        lateinit var callback: Choreographer.FrameCallback
+        callback = Choreographer.FrameCallback {
+            // FrameTasks are one-shot. Do not retain completed callbacks for the
+            // lifetime of the Engine; a restarted loop gets a fresh task/callback.
+            callbacks.remove(task)
+            task.run()
         }
+        callbacks[task] = callback
+        return callback
+    }
 
     override fun post(task: FrameTask) {
         choreographer.postFrameCallback(callbackFor(task))
@@ -23,6 +32,6 @@ internal class ChoreographerFrameScheduler(
     }
 
     override fun remove(task: FrameTask) {
-        callbacks[task]?.let(choreographer::removeFrameCallback)
+        callbacks.remove(task)?.let(choreographer::removeFrameCallback)
     }
 }
