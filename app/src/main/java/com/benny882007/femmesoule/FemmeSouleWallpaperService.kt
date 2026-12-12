@@ -36,7 +36,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
         }
 
         private val frameCallback: Choreographer.FrameCallback = Choreographer.FrameCallback {
-            if (!visible || !surfaceReady) return@FrameCallback
+            if (!renderLoopState.shouldRender) return@FrameCallback
             drawScene()
             choreographer.postFrameCallbackDelayed(frameCallback, FRAME_INTERVAL_MS)
         }
@@ -64,7 +64,7 @@ class FemmeSouleWallpaperService : WallpaperService() {
         override fun onVisibilityChanged(isVisible: Boolean) {
             super.onVisibilityChanged(isVisible)
             renderLoopState.onVisibilityChanged(isVisible)
-            if (visible) {
+            if (renderLoopState.isVisible) {
                 animationStartNanos = SystemClock.elapsedRealtimeNanos()
             } else {
                 animationStartNanos = 0L
