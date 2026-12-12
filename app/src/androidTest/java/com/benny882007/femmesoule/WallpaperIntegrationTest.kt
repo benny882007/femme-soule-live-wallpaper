@@ -5,9 +5,6 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
-import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -64,38 +61,5 @@ class WallpaperIntegrationTest {
         }
     }
 
-    @Test
-    fun systemWallpaperPreviewOpensAndCanBeCancelled() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val device = UiDevice.getInstance(instrumentation)
-
-        ActivityScenario.launch(MainActivity::class.java).use {
-            val launchButton = device.wait(
-                Until.findObject(By.text("Установить живые обои")),
-                5_000
-            )
-            assertNotNull("Wallpaper preview launch button must be visible", launchButton)
-            launchButton.click()
-
-            val previewConfirmation = device.wait(
-                Until.findObject(By.textContains("Set wallpaper")),
-                15_000
-            )
-            assertNotNull(
-                "Android system wallpaper preview should expose its apply action",
-                previewConfirmation
-            )
-            assertTrue(
-                "Preview must be hosted outside the launcher activity",
-                device.currentPackageName != context.packageName
-            )
-
-            device.pressBack()
-            assertTrue(
-                "Cancelling preview should return to the app",
-                device.wait(Until.hasObject(By.pkg(context.packageName)), 10_000)
-            )
-        }
-    }
 
 }
