@@ -105,18 +105,18 @@ Current repository configuration at review time:
 | Setting | Current value |
 |---|---:|
 | minSdk | 26 (Android 8.0) |
-| compileSdk | 35 |
+| compileSdk | 36 |
 | targetSdk | 35 |
-| Android Gradle Plugin | 8.7.3 |
-| Gradle in CI | 8.9 |
+| Android Gradle Plugin | 8.10.1 |
+| Gradle in CI | 8.11.1 |
 | Kotlin Gradle plugin | 2.0.21 |
 | JDK | 17 |
 
-Compatibility note: Android's official AGP table lists Gradle 8.9 as the minimum for AGP 8.7. The current AGP/Gradle pairing is therefore consistent with that table.
+Compatibility note: Android's official AGP table lists AGP 8.10 as supporting API 36 and requiring Gradle 8.11.1 with JDK 17. The current AGP 8.10.1 / Gradle 8.11.1 / JDK 17 pairing supports compiling against API 36.
 
 **Dependency resolution note:** CI previously failed before compilation because Maven Central returned HTTP 429 responses for transitive Android Gradle Plugin dependencies. `settings.gradle.kts` now checks Google's documented Maven Central mirror before the canonical Maven Central repository; `mavenCentral()` remains as a fallback. This reduces dependence on a single endpoint but does not guarantee repository availability.
 
-**Distribution note (reviewed 2026-12-11):** Google Play's published requirement says that, from August 31, 2026, new apps and app updates must target Android 16 (API 36) or higher, with listed platform-specific exceptions. This project currently targets API 35. That does not prevent local sideloading by itself, but it is below the stated requirement for a new Play submission/update. Before changing to API 36, install the matching SDK and run compatibility checks on API 36; update `targetSdk` separately from `minSdk` and `compileSdk`, and review behavior changes rather than raising values blindly.
+**Distribution note (reviewed 2026-12-11):** Google Play's published requirement says that, from August 31, 2026, new apps and app updates must target Android 16 (API 36) or higher, with listed platform-specific exceptions. This project currently targets API 35. That does not prevent local sideloading by itself, but it is below the stated requirement for a new Play submission/update. `compileSdk` is now 36, but `targetSdk` deliberately remains 35. CI now builds and runs instrumentation on an API 36 emulator without opting into API 36 target behavior. Before raising `targetSdk` to 36, address the target-specific changes: edge-to-edge is mandatory (the current programmatic Activity layout does not yet apply system-bar insets explicitly), and on displays with smallest width >= 600dp orientation, aspect-ratio, and resizability restrictions are ignored. The current Activity has a centered vertical layout and no explicit orientation restriction, but its short-height and large-window behavior still needs verification. Predictive-back changes should also be checked if back handling is introduced. Raise `targetSdk` in a separate change after insets and adaptive-layout validation; do not treat compileSdk 36 or an API 36 emulator run with targetSdk 35 as proof of targetSdk 36 compatibility.
 
 Official references: [About the Android Gradle plugin](https://developer.android.com/build/releases/about-agp), [Google Play target API requirements](https://developer.android.com/google/play/requirements/target-sdk), [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16).
 
@@ -135,12 +135,12 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | 31 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, per-instance Engine state isolation, and wallpaper launch-target selection; 3 API 35 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
+| Tests | 31 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, per-instance Engine state isolation, and wallpaper launch-target selection; 3 API 36 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation tests
 
-The emulator-backed `connectedDebugAndroidTest` task runs on an API 35 Google APIs
+The emulator-backed `connectedDebugAndroidTest` task runs on an API 36 Google APIs
 emulator. Current instrumentation coverage consists of three tests:
 
 - The wallpaper service is present in the installed package, is exported, declares
@@ -217,8 +217,8 @@ These JVM tests validate deterministic logic without Android framework schedulin
 The instrumentation suite adds three Android tests described above.
 
 **Latest CI verification (2026-12-13):** workflow run
-[49081885891](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49081885891),
-commit `04464b69117a2aec0843db746583e49ba55a7004`, completed successfully.
+[49118464527](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49118464527),
+commit `3a19718ab90d61c57949fa27ac6f40d51a3837cf`, completed successfully. The build uses AGP 8.10.1, Gradle 8.11.1, compileSdk 36, and an API 36 Google APIs emulator; `targetSdk` remains 35.
 The archived reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
@@ -238,16 +238,25 @@ The archived reports were downloaded and inspected:
   `16661924140`; APK artifact `femme-soule-live-wallpaper-debug` —
   artifact ID `16662841571`.
 
+The archived reports were downloaded and inspected:
+
+- `:app:assembleDebug` — successful.
+- `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
+- `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
+- Total — 34 tests, 0 failures, 0 errors, 0 skipped.
+- `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — passed on the API 36 emulator, not skipped.
+- `android-test-reports` artifact ID `16678461260`; APK artifact ID `16678740007`.
+
 The preview test's Logcat records the system
 `com.android.wallpaper.livepicker/.LiveWallpaperChange` activity being
 displayed, `WallpaperService.reportEngineShown`, and the wallpaper surface
 being updated. This confirms that the system-owned preview flow reached the
-wallpaper service on this API 35 emulator. The test then returned to the app.
+wallpaper service on this API 36 emulator. The test then returned to the app.
 It does **not** prove visual correctness, successful application as the active
 wallpaper, preview/active Engine coexistence, physical-device behavior, frame
 pacing, or power use.
 
-The preceding run
+The preceding API 35 baseline run
 [49049036033](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49049036033)
 also passed 34/34 tests. Run 49081885891 verifies the documentation-only
 follow-up commit and independently repeats the same full CI checks.
