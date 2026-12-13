@@ -2,6 +2,11 @@ package com.benny882007.femmesoule
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.graphics.Insets
+import android.view.ViewGroup
+import android.view.WindowInsets
+import android.widget.FrameLayout
+import android.widget.ScrollView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -61,5 +66,28 @@ class WallpaperIntegrationTest {
         }
     }
 
+    @Test
+    fun edgeToEdgeInsetsAreAppliedAndContentRemainsScrollable() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val root = content.getChildAt(0) as FrameLayout
+                val insets = WindowInsets.Builder()
+                    .setInsets(
+                        WindowInsets.Type.systemBars(),
+                        Insets.of(11, 22, 33, 44)
+                    )
+                    .build()
 
+                root.dispatchApplyWindowInsets(insets)
+
+                assertEquals(11, root.paddingLeft)
+                assertEquals(22, root.paddingTop)
+                assertEquals(33, root.paddingRight)
+                assertEquals(44, root.paddingBottom)
+                assertTrue(root.getChildAt(0) is ScrollView)
+                assertTrue((root.getChildAt(0) as ScrollView).isFillViewport)
+            }
+        }
+    }
 }
