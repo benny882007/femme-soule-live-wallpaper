@@ -1,6 +1,6 @@
 # Android live wallpaper: engineering guide
 
-**Reviewed:** 2026-12-12  
+**Reviewed:** 2026-12-13  
 **Scope:** this repository's native Kotlin `WallpaperService` implementation.  
 **Authority:** Android platform/API documentation and official Android build documentation. This file is an implementation guide, not a substitute for the linked API contracts.
 
@@ -217,43 +217,41 @@ These JVM tests validate deterministic logic without Android framework schedulin
 The instrumentation suite adds three Android tests described above.
 
 **Latest CI verification (2026-12-13):** workflow run
-[49049036033](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49049036033),
-commit `1cbaf96d655f523db416e535116a4b3259b1eeb9`, completed successfully.
-This run includes the updated preview-flow instrumentation test. The archived
-test reports were downloaded and inspected:
+[49081885891](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49081885891),
+commit `04464b69117a2aec0843db746583e49ba55a7004`, completed successfully.
+The archived reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
 - `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
 - `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
 - Total — 34 tests, 0 failures, 0 errors, 0 skipped.
+- `AnimationClockTest` — 4/4 passed.
+- `AnimationTimelineTest` — 6/6 passed.
+- `RenderLoopStateTest` — 6/6 passed.
+- `FrameLoopControllerTest` — 9/9 passed, including stale-callback regression coverage.
 - `EngineStateIsolationTest` — 3/3 passed.
-- `FrameLoopControllerTest` — 9/9 passed, including both stale-callback regression tests.
+- `WallpaperLaunchTargetTest` — 3/3 passed.
+- `WallpaperIntegrationTest` — 2 integration checks plus the preview-flow test, all passed.
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
-  on the API 35 emulator; it was not skipped in this run.
+  on the API 35 emulator; it was not skipped.
 - Test report artifact `android-test-reports` — artifact ID
-  `16648571995`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16647754581`.
+  `16661924140`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16662841571`.
 
-The preview test's Logcat records the system `LiveWallpaperChange` activity
-being displayed, `WallpaperService.reportEngineShown`, and the wallpaper
-updating its surface. This confirms that the system-owned preview flow reached
-the wallpaper service on this emulator. The preceding run
-[48976866412](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48976866412)
-failed because the test's accessibility-tree package lookup did not observe
-the launched Activity even though Android's lifecycle monitor recorded it as
-`RESUMED`. The test now uses `Instrumentation.startActivitySync` and checks
-the foreground package through `UiDevice`; run 49049036033 verifies that
-correction.
+The preview test's Logcat records the system
+`com.android.wallpaper.livepicker/.LiveWallpaperChange` activity being
+displayed, `WallpaperService.reportEngineShown`, and the wallpaper surface
+being updated. This confirms that the system-owned preview flow reached the
+wallpaper service on this API 35 emulator. The test then returned to the app.
+It does **not** prove visual correctness, successful application as the active
+wallpaper, preview/active Engine coexistence, physical-device behavior, frame
+pacing, or power use.
 
-This does **not** establish visual fidelity, physical-device behavior,
-successful application as the active wallpaper, or actual concurrent system
-Engine safety. The JVM isolation tests verify separate state ownership and
-lifecycle coordination, not simultaneous binding of two real Android Engine
-instances. They also do not measure frame pacing or power use.
+The preceding run
+[49049036033](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49049036033)
+also passed 34/34 tests. Run 49081885891 verifies the documentation-only
+follow-up commit and independently repeats the same full CI checks.
 
-Earlier CI runs are historical and should not be treated as verification of
-the current source. Always check the run's commit SHA and inspect test reports
-when a test can be skipped by an environment assumption.
 
 ## 11. Definition of done for the renderer
 
