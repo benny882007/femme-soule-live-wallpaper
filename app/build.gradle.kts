@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.benny882007.femmesoule"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.benny882007.femmesoule"
