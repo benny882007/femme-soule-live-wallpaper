@@ -22,11 +22,19 @@ An unofficial Android live wallpaper fan project for *Drunken Goddess Reflux*.
 
 - [Android live wallpaper engineering guide](docs/ANDROID_TECHNICAL_GUIDE.md) — official API contracts, lifecycle, Canvas/surface rules, frame pacing, power budget, input handling, SDK compatibility, current implementation audit, and acceptance criteria.
 
-## Requirements
+## Android compatibility
 
-- Android 8.0 (API 26) or newer.
-- JDK 17 and Gradle 8.9 for local builds.
-- Android SDK platform 35.
+- Minimum supported OS: **Android 15 (API 35)**.
+- Primary development and acceptance target: **Android 17 (API 37)** and newer stable releases.
+- Build configuration: `minSdk 35`, `compileSdk 37`, `targetSdk 37`.
+- Android 15 and 16 remain compatibility targets; Android 17 is the primary target.
+- Android 18 preview builds are not yet a release target; they will be added to CI when the stable Android build toolchain supports that API level.
+
+## Build requirements
+
+- JDK 17.
+- Gradle 9.6.0.
+- Android SDK Platform 37 and the matching Build Tools.
 
 ## Build
 
@@ -37,7 +45,7 @@ gradle --no-daemon :app:testDebugUnitTest
 
 Debug APK: `app/build/outputs/apk/debug/app-debug.apk`
 
-The GitHub Actions workflow builds and publishes the debug APK as a downloadable workflow artifact on pushes, pull requests, and manual runs.
+GitHub Actions builds the debug APK, runs JVM tests, and runs instrumentation tests on Android 15 (API 35), Android 16 (API 36), and Android 17 (API 37). The debug APK is published as a workflow artifact.
 
 ## Install
 

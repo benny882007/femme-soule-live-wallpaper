@@ -98,27 +98,30 @@ Official reference: [WallpaperService.Engine](https://developer.android.com/refe
 
 Official references: [WallpaperService](https://developer.android.com/reference/android/service/wallpaper/WallpaperService), [WallpaperManager](https://developer.android.com/reference/android/app/WallpaperManager).
 
-## 7. Build configuration and Android 16 readiness
+## 7. Build configuration and Android 15–17 compatibility
 
-Current repository configuration at review time:
+Current repository configuration:
 
-| Setting | Current value |
+| Setting | Value |
 |---|---:|
-| minSdk | 26 (Android 8.0) |
-| compileSdk | 36 |
-| targetSdk | 35 |
-| Android Gradle Plugin | 8.10.1 |
-| Gradle in CI | 8.11.1 |
-| Kotlin Gradle plugin | 2.0.21 |
+| Minimum supported OS | Android 15 (API 35) |
+| minSdk | 35 |
+| compileSdk | 37 |
+| targetSdk | 37 |
+| Android Gradle Plugin | 9.5.0 |
+| Gradle in CI | 9.6.0 |
+| Kotlin | AGP built-in Kotlin (KGP 2.2.10 default) |
 | JDK | 17 |
 
-Compatibility note: Android's official AGP table lists AGP 8.10 as supporting API 36 and requiring Gradle 8.11.1 with JDK 17. The current AGP 8.10.1 / Gradle 8.11.1 / JDK 17 pairing supports compiling against API 36.
+**Platform policy:** Android 15 (API 35) is the minimum installation target. Android 17 (API 37) is the primary development, target-SDK, and acceptance platform. Android 16 (API 36) remains in the CI compatibility matrix. Android 18 (API 38) is in beta as of this review and is not yet a build target: the current stable AGP 9.5.0 compatibility table supports up to API 37. Add API 38 only after the stable Android build toolchain supports it, or in a separately labelled preview-only job.
 
-**Dependency resolution note:** CI previously failed before compilation because Maven Central returned HTTP 429 responses for transitive Android Gradle Plugin dependencies. `settings.gradle.kts` now checks Google's documented Maven Central mirror before the canonical Maven Central repository; `mavenCentral()` remains as a fallback. This reduces dependence on a single endpoint but does not guarantee repository availability.
+**Build-system migration:** AGP 9.5.0 supports API 37 and requires Gradle 9.6.0 with JDK 17. AGP 9.x provides built-in Kotlin support, so this project no longer applies the separate `org.jetbrains.kotlin.android` plugin. The Kotlin compiler target remains JVM 17.
 
-**Distribution note (reviewed 2026-12-11):** Google Play's published requirement says that, from August 31, 2026, new apps and app updates must target Android 16 (API 36) or higher, with listed platform-specific exceptions. This project currently targets API 35. That does not prevent local sideloading by itself, but it is below the stated requirement for a new Play submission/update. `compileSdk` is now 36, but `targetSdk` deliberately remains 35. CI now builds and runs instrumentation on an API 36 emulator without opting into API 36 target behavior. Before raising `targetSdk` to 36, address the target-specific changes: edge-to-edge is mandatory (the current programmatic Activity layout does not yet apply system-bar insets explicitly), and on displays with smallest width >= 600dp orientation, aspect-ratio, and resizability restrictions are ignored. The current Activity has a centered vertical layout and no explicit orientation restriction, but its short-height and large-window behavior still needs verification. Predictive-back changes should also be checked if back handling is introduced. Raise `targetSdk` in a separate change after insets and adaptive-layout validation; do not treat compileSdk 36 or an API 36 emulator run with targetSdk 35 as proof of targetSdk 36 compatibility.
+**Android 17 behavior:** `targetSdk 37` opts into Android 17 target-specific behavior. In particular, apps on large displays (smallest width >= 600dp) must be resizable and support orientation/configuration changes; the platform ignores several manifest opt-outs on those displays. The Activity uses a scrollable, programmatically sized layout and does not declare a fixed orientation. This is a useful baseline, but tablet/foldable testing is still required before claiming broad large-screen acceptance. Test short-height windows, split-screen resizing, rotation/configuration changes, and wallpaper surface resizing on actual large-screen configurations.
 
-Official references: [About the Android Gradle plugin](https://developer.android.com/build/releases/about-agp), [Google Play target API requirements](https://developer.android.com/google/play/requirements/target-sdk), [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16).
+**Android 17 platform setup:** compile against API 37 and test target behavior on an Android 17 emulator/device. Do not treat an API 37 emulator run with a lower `targetSdk` as equivalent to testing Android 17 target behavior.
+
+Official references: [Android 17 SDK setup](https://developer.android.com/about/versions/17/setup-sdk), [Android 17 behavior changes](https://developer.android.com/about/versions/17/behavior-changes-17), [AGP compatibility](https://developer.android.com/build/releases/about-agp), [AGP built-in Kotlin migration](https://developer.android.com/build/migrate-to-built-in-kotlin), [Android 18 release notes](https://developer.android.com/about/versions/18/release-notes).
 
 ## 8. Current implementation audit
 
@@ -135,17 +138,19 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | 31 JVM tests cover animation clock, accumulated pause/resume timeline, render-loop state, frame scheduling, per-instance Engine state isolation, and wallpaper launch-target selection; 3 API 36 instrumentation tests cover package metadata, Activity launch, and system preview/cancel flow | Keep lifecycle and surface behavior under device-level verification; current preview test does not prove visual correctness or preview/active concurrency |
+| Tests | 31 JVM tests and 4 Android instrumentation tests passed on API 36 in the previous CI baseline | Current CI now runs instrumentation on API 35, 36, and 37; large-screen and physical-device acceptance remain outstanding |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation tests
 
-The emulator-backed `connectedDebugAndroidTest` task runs on an API 36 Google APIs
-emulator. Current instrumentation coverage consists of three tests:
+The emulator-backed `connectedDebugAndroidTest` task runs on Google APIs emulators
+for API 35, 36, and 37. Current instrumentation coverage consists of four tests:
 
 - The wallpaper service is present in the installed package, is exported, declares
   `BIND_WALLPAPER`, and exposes valid wallpaper XML metadata.
 - The launcher Activity can be created and displays a content view.
+- `edgeToEdgeInsetsAreAppliedAndContentRemainsScrollable` verifies edge-to-edge
+  insets and scrolling on the tested emulator configuration.
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` launches the
   app, resolves and opens the system live-wallpaper preview for this service,
   verifies that the app leaves the foreground, then presses Back and verifies
@@ -195,7 +200,7 @@ observing the behavior on the device; do not infer it from a successful build.
 
 ## 10. Unit-test baseline and CI verification
 
-The current JVM suite contains 31 JUnit tests across six classes:
+The JVM suite currently contains 31 JUnit tests across six classes:
 
 - `AnimationClockTest` — 4 tests for inactive timestamps, nanosecond conversion,
   and negative intervals.
@@ -213,48 +218,30 @@ The current JVM suite contains 31 JUnit tests across six classes:
 - `WallpaperLaunchTargetTest` — 3 tests for direct preview, chooser fallback,
   and unavailable handlers.
 
-These JVM tests validate deterministic logic without Android framework scheduling.
-The instrumentation suite adds three Android tests described above.
+The Android instrumentation suite contains four tests:
 
-**Latest CI verification (2026-12-13):** workflow run
-[49118464527](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49118464527),
-commit `3a19718ab90d61c57949fa27ac6f40d51a3837cf`, completed successfully.
-The build uses AGP 8.10.1, Gradle 8.11.1, compileSdk 36, and an API 36 Google APIs
-emulator; `targetSdk` remains 35.
+- `launcherActivityCanBeCreatedOnDevice`
+- `edgeToEdgeInsetsAreAppliedAndContentRemainsScrollable`
+- `wallpaperServiceIsRegisteredWithRequiredBindingPermissionAndMetadata`
+- `systemPreviewCanBeOpenedAndCancelled`
 
-The archived reports were downloaded and inspected:
+**Previous verified baseline (2026-12-13):** workflow run
+[49121773125](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49121773125),
+commit `72c6f95b120db05e3a472e9c0514ef3782a94e4d`, completed successfully on the
+previous AGP 8.10.1 / Gradle 8.11.1 / compileSdk 36 / targetSdk 35 configuration.
+Archived XML reports were inspected: 31 JVM tests and 4 instrumentation tests
+passed, with 0 failures, errors, or skips (35 total).
 
-- `:app:assembleDebug` — successful.
-- `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
-- `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
-- Total — 34 tests, 0 failures, 0 errors, 0 skipped.
-- `AnimationClockTest` — 4/4 passed.
-- `AnimationTimelineTest` — 6/6 passed.
-- `RenderLoopStateTest` — 6/6 passed.
-- `FrameLoopControllerTest` — 9/9 passed, including stale-callback regression coverage.
-- `EngineStateIsolationTest` — 3/3 passed.
-- `WallpaperLaunchTargetTest` — 3/3 passed.
-- `WallpaperIntegrationTest` — 2/2 passed.
-- `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
-  on the API 36 emulator; it was not skipped.
-- Test report artifact `android-test-reports` — artifact ID
-  `16678461260`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16678740007`.
+**Current change under validation:** the build is being moved to AGP 9.5.0,
+Gradle 9.6.0, minSdk 35, compileSdk 37, and targetSdk 37. CI now has a dedicated
+build/unit-test job and an instrumentation matrix for API 35, 36, and 37. The
+new toolchain and matrix are not considered verified until the resulting workflow
+finishes and its XML reports confirm all expected tests ran without skips.
 
-The preview test's Logcat records the system
-`com.android.wallpaper.livepicker/.LiveWallpaperChange` activity being
-displayed, `WallpaperService.reportEngineShown`, and the wallpaper surface
-being updated. This confirms that the system-owned preview flow reached the
-wallpaper service on this API 36 emulator. The test then returned to the app.
-It does **not** prove visual correctness, successful application as the active
+The preview-flow test verifies system navigation into and out of the preview.
+It does not prove visual correctness, successful application as the active
 wallpaper, preview/active Engine coexistence, physical-device behavior, frame
 pacing, or power use.
-
-The preceding API 35 baseline run
-[49049036033](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49049036033)
-also passed 34/34 tests. Run 49081885891 verifies the documentation-only
-follow-up commit and independently repeats the same full CI checks.
-
 
 ## 11. Definition of done for the renderer
 
@@ -268,7 +255,7 @@ A renderer change is not complete until all applicable checks pass:
 5. Surface resize/recreation and rotation do not produce blank frames or stale geometry.
 6. No continuous frame work occurs while hidden.
 7. Touch, offsets, and sensors are inactive unless enabled and required.
-8. Test on at least one API 26–32 device/emulator and one API 33+ target; add API 36 validation before targeting API 36.
+8. Run CI instrumentation on API 35, 36, and 37. Also test on a tablet/foldable configuration running API 37 and at least one physical Android 15+ device.
 9. Record frame pacing, memory, and battery observations on a physical device before making performance claims.
 10. The artwork's provenance and permitted use are documented.
 
@@ -283,5 +270,7 @@ A renderer change is not complete until all applicable checks pass:
 - [Rendering performance](https://developer.android.com/topic/performance/issues/render)
 - [Adaptive refresh rate](https://developer.android.com/develop/ui/views/animations/adaptive-refresh-rate)
 - [Android Gradle Plugin compatibility](https://developer.android.com/build/releases/about-agp)
-- [Google Play target API requirement](https://developer.android.com/google/play/requirements/target-sdk)
-- [Android 16 behavior changes](https://developer.android.com/about/versions/16/behavior-changes-16)
+- [AGP built-in Kotlin migration](https://developer.android.com/build/migrate-to-built-in-kotlin)
+- [Android 17 SDK setup](https://developer.android.com/about/versions/17/setup-sdk)
+- [Android 17 behavior changes](https://developer.android.com/about/versions/17/behavior-changes-17)
+- [Android 18 release notes](https://developer.android.com/about/versions/18/release-notes)
