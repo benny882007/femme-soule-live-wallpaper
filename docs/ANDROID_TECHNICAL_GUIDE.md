@@ -43,7 +43,7 @@ Engineering direction:
 - Prefer a display-frame callback (`Choreographer`) for rendering work that should align with display VSYNC. A frame callback is one-shot: schedule the next callback only while the engine is visible and its surface is ready.
 - Derive elapsed animation time from a monotonic clock (`SystemClock.elapsedRealtimeNanos()` in the current renderer). Do not define elapsed animation time as `frameCount / assumedFps`: delayed or dropped frames then make animation speed depend on rendering success.
 - `Choreographer.FrameCallback.frameTimeNanos` is a frame-start timestamp for scheduling/measurement, not the preferred animation clock in current Android guidance. If animation timing must follow the display's chosen timeline, use `VsyncCallback` and `FrameData.getAnimationTimeNanos()` on API 33+.
-- The current renderer deliberately uses `SystemClock.elapsedRealtimeNanos()` for a monotonic elapsed clock and supports API 26+. This is a valid fallback, but it is not the display-adjusted animation time exposed by `FrameData`. Any API 33+ `VsyncCallback` path must be guarded and retain an API 26–32 fallback.
+- The current renderer deliberately uses `SystemClock.elapsedRealtimeNanos()` for a monotonic elapsed clock. With `minSdk 35`, there is no requirement to retain API 26–32 fallback code. If a `VsyncCallback` path is introduced, compare its display-adjusted animation time with the current monotonic-clock behavior on API 35+ devices.
 - Do not automatically render at the panel's maximum refresh rate. A restrained wallpaper should use a modest target rate and only raise it when visual benefit justifies the battery and thermal cost.
 - Measure frame-time distribution and dropped frames on real hardware. A nominal 30 FPS timer does not prove that 30 frames are actually presented per second.
 
@@ -138,13 +138,16 @@ This section describes the source currently in this repository; it is not a clai
 | Launcher parallax | Not implemented; offset notifications are disabled in `Engine.onCreate()` | Implement `onOffsetsChanged` before enabling notifications |
 | Device tilt | Not implemented | Optional later; sensor lifecycle and power budget required |
 | Settings | Not implemented | Add user controls for motion intensity / reduced effects |
-| Tests | 31 JVM tests and 4 Android instrumentation tests passed on API 36 in the previous CI baseline | Current CI now runs instrumentation on API 35, 36, and 37; large-screen and physical-device acceptance remain outstanding |
+| Tests | 31 JVM tests and 4 Android instrumentation tests passed on API 36 in the previous CI baseline | CI instrumentation on API 35 and 36 passed; API 37 was blocked before test execution by the emulator action's attempt to install the unavailable `platforms;android-37` SDK package. A dedicated API 37 emulator job now installs the system image separately and runs the prebuilt instrumentation APK; large-screen and physical-device acceptance remain outstanding |
 | Artwork | Temporary original placeholder, not faithful official character art | Replace only with authorized/user-provided or otherwise properly licensed layered assets |
 
 ## 9. Android instrumentation tests
 
 The emulator-backed `connectedDebugAndroidTest` task runs on Google APIs emulators
-for API 35, 36, and 37. Current instrumentation coverage consists of four tests:
+for API 35 and 36. API 37 uses a separately provisioned emulator and the prebuilt
+instrumentation APK because the standard emulator action currently attempts to
+install `platforms;android-37` and exits before launching the emulator. Current
+instrumentation coverage consists of four tests:
 
 - The wallpaper service is present in the installed package, is exported, declares
   `BIND_WALLPAPER`, and exposes valid wallpaper XML metadata.
