@@ -5,9 +5,7 @@ import android.content.ComponentName
 import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -24,13 +22,10 @@ class WallpaperPreviewFlowTest {
         val context = instrumentation.targetContext
         val device = UiDevice.getInstance(instrumentation)
 
-        context.startActivity(
+        val launcherActivity = instrumentation.startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        assertTrue(
-            "Launcher activity did not become visible",
-            device.wait(Until.hasObject(By.pkg(context.packageName)), 10_000)
-        )
+        assertNotNull("Launcher activity did not start", launcherActivity)
 
         val previewIntent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
             putExtra(
@@ -52,7 +47,7 @@ class WallpaperPreviewFlowTest {
 
             assertTrue(
                 "System preview did not replace the app's foreground window",
-                device.wait(Until.gone(By.pkg(context.packageName)), 10_000)
+                device.wait({ device.currentPackageName != context.packageName }, 10_000) == true
             )
             assertNotEquals(
                 "Preview intent did not leave the app's launcher activity",
@@ -67,7 +62,7 @@ class WallpaperPreviewFlowTest {
 
         assertTrue(
             "Back from preview did not return to the app",
-            device.wait(Until.hasObject(By.pkg(context.packageName)), 10_000)
+            device.wait({ device.currentPackageName == context.packageName }, 10_000) == true
         )
     }
 }
