@@ -5,25 +5,28 @@ import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.util.TypedValue
+import android.view.View
+import android.view.WindowInsets
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.util.TypedValue
 
 class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureEdgeToEdge()
 
-        val layout = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            val horizontal = dp(32)
-            val vertical = dp(40)
-            setPadding(horizontal, vertical, horizontal, vertical)
-            setBackgroundColor(0xFF170D20.toInt())
+            setPadding(dp(32), dp(24), dp(32), dp(24))
         }
 
         val title = TextView(this).apply {
@@ -37,7 +40,8 @@ class MainActivity : Activity() {
             textSize = 15f
             setTextColor(0xFFE5D6E4.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 20, 0, 32)
+            maxWidth = dp(520)
+            setPadding(0, dp(20), 0, dp(32))
         }
         val apply = Button(this).apply {
             text = "Установить живые обои"
@@ -48,15 +52,89 @@ class MainActivity : Activity() {
             textSize = 12f
             setTextColor(0xFFBBAABB.toInt())
             gravity = Gravity.CENTER
-            setPadding(0, 28, 0, 0)
+            maxWidth = dp(520)
+            setPadding(0, dp(28), 0, 0)
         }
 
-        layout.addView(title)
-        layout.addView(subtitle)
-        layout.addView(apply)
-        layout.addView(note)
-        setContentView(layout)
+        content.addView(title, centeredWrapContent())
+        content.addView(subtitle, centeredWrapContent())
+        content.addView(apply, centeredWrapContent())
+        content.addView(note, centeredWrapContent())
+
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            clipToPadding = false
+            isVerticalScrollBarEnabled = false
+            addView(
+                content,
+                ScrollView.LayoutParams(
+                    ScrollView.LayoutParams.MATCH_PARENT,
+                    ScrollView.LayoutParams.WRAP_CONTENT
+                )
+            )
+        }
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(0xFF170D20.toInt())
+            addView(
+                scrollView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+            setOnApplyWindowInsetsListener { view, insets ->
+                val safeInsets = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    insets.getInsets(
+                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    )
+                } else {
+                    val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        insets.displayCutout
+                    } else {
+                        null
+                    }
+                    android.graphics.Insets.of(
+                        maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
+                        maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
+                        maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
+                        maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0)
+                    )
+                }
+                view.setPadding(
+                    safeInsets.left,
+                    safeInsets.top,
+                    safeInsets.right,
+                    safeInsets.bottom
+                )
+                insets
+            }
+        }
+
+        setContentView(root)
+        root.requestApplyInsets()
     }
+
+    private fun configureEdgeToEdge() {
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility =
+            View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+    }
+
+    private fun centeredWrapContent(): LinearLayout.LayoutParams =
+        LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
 
     private fun dp(value: Int): Int = TypedValue.applyDimension(
         TypedValue.COMPLEX_UNIT_DIP,
