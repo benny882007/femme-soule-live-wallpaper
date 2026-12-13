@@ -94,12 +94,12 @@ class MainActivity : Activity() {
                     } else {
                         null
                     }
-                    android.graphics.Insets.of(
-                        maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-                        maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-                        maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-                        maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0)
-                    )
+                    val left = maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0)
+                    val top = maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0)
+                    val right = maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0)
+                    val bottom = maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0)
+                    view.setPadding(left, top, right, bottom)
+                    return@setOnApplyWindowInsetsListener insets
                 }
                 view.setPadding(
                     safeInsets.left,
