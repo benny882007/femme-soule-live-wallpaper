@@ -218,7 +218,10 @@ The instrumentation suite adds three Android tests described above.
 
 **Latest CI verification (2026-12-13):** workflow run
 [49118464527](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49118464527),
-commit `3a19718ab90d61c57949fa27ac6f40d51a3837cf`, completed successfully. The build uses AGP 8.10.1, Gradle 8.11.1, compileSdk 36, and an API 36 Google APIs emulator; `targetSdk` remains 35.
+commit `3a19718ab90d61c57949fa27ac6f40d51a3837cf`, completed successfully.
+The build uses AGP 8.10.1, Gradle 8.11.1, compileSdk 36, and an API 36 Google APIs
+emulator; `targetSdk` remains 35.
+
 The archived reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
@@ -231,21 +234,12 @@ The archived reports were downloaded and inspected:
 - `FrameLoopControllerTest` — 9/9 passed, including stale-callback regression coverage.
 - `EngineStateIsolationTest` — 3/3 passed.
 - `WallpaperLaunchTargetTest` — 3/3 passed.
-- `WallpaperIntegrationTest` — 2 integration checks plus the preview-flow test, all passed.
+- `WallpaperIntegrationTest` — 2/2 passed.
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
-  on the API 35 emulator; it was not skipped.
+  on the API 36 emulator; it was not skipped.
 - Test report artifact `android-test-reports` — artifact ID
-  `16661924140`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16662841571`.
-
-The archived reports were downloaded and inspected:
-
-- `:app:assembleDebug` — successful.
-- `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
-- `:app:connectedDebugAndroidTest` — 3 tests, 0 failures, 0 errors, 0 skipped.
-- Total — 34 tests, 0 failures, 0 errors, 0 skipped.
-- `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — passed on the API 36 emulator, not skipped.
-- `android-test-reports` artifact ID `16678461260`; APK artifact ID `16678740007`.
+  `16678461260`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16678740007`.
 
 The preview test's Logcat records the system
 `com.android.wallpaper.livepicker/.LiveWallpaperChange` activity being
