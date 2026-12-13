@@ -216,12 +216,11 @@ The current JVM suite contains 31 JUnit tests across six classes:
 These JVM tests validate deterministic logic without Android framework scheduling.
 The instrumentation suite adds three Android tests described above.
 
-**Latest CI verification (2026-12-12):** workflow run
-[48973195797](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48973195797),
-commit `7fce4de56fdfa142c25b307e1e122570f4c256d7`, completed successfully.
-This run verifies the independent Engine-state regression tests in addition to
-existing animation, lifecycle, frame scheduling, and system preview coverage.
-The archived test reports were downloaded and inspected:
+**Latest CI verification (2026-12-13):** workflow run
+[49049036033](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/49049036033),
+commit `1cbaf96d655f523db416e535116a4b3259b1eeb9`, completed successfully.
+This run includes the updated preview-flow instrumentation test. The archived
+test reports were downloaded and inspected:
 
 - `:app:assembleDebug` — successful.
 - `:app:testDebugUnitTest` — 31 tests, 0 failures, 0 errors, 0 skipped.
@@ -232,17 +231,25 @@ The archived test reports were downloaded and inspected:
 - `WallpaperPreviewFlowTest.systemPreviewCanBeOpenedAndCancelled` — **passed**
   on the API 35 emulator; it was not skipped in this run.
 - Test report artifact `android-test-reports` — artifact ID
-  `16616805712`; APK artifact `femme-soule-live-wallpaper-debug` —
-  artifact ID `16616214494`.
+  `16648571995`; APK artifact `femme-soule-live-wallpaper-debug` —
+  artifact ID `16647754581`.
 
-The preview test's Logcat records the system wallpaper preview reporting its
-Engine shown and updating the wallpaper surface. This confirms that the
-system-owned preview flow reached the wallpaper service on this emulator. It
-does **not** establish visual fidelity, physical-device behavior, successful
-application as the active wallpaper, or actual concurrent system Engine safety.
-The new JVM isolation tests verify separate state ownership and lifecycle
-coordination, not simultaneous binding of two real Android Engine instances.
-They also do not measure frame pacing or power use.
+The preview test's Logcat records the system `LiveWallpaperChange` activity
+being displayed, `WallpaperService.reportEngineShown`, and the wallpaper
+updating its surface. This confirms that the system-owned preview flow reached
+the wallpaper service on this emulator. The preceding run
+[48976866412](https://github.com/benny882007/femme-soule-live-wallpaper/actions/runs/48976866412)
+failed because the test's accessibility-tree package lookup did not observe
+the launched Activity even though Android's lifecycle monitor recorded it as
+`RESUMED`. The test now uses `Instrumentation.startActivitySync` and checks
+the foreground package through `UiDevice`; run 49049036033 verifies that
+correction.
+
+This does **not** establish visual fidelity, physical-device behavior,
+successful application as the active wallpaper, or actual concurrent system
+Engine safety. The JVM isolation tests verify separate state ownership and
+lifecycle coordination, not simultaneous binding of two real Android Engine
+instances. They also do not measure frame pacing or power use.
 
 Earlier CI runs are historical and should not be treated as verification of
 the current source. Always check the run's commit SHA and inspect test reports
