@@ -119,7 +119,7 @@ jobs:
           set -euo pipefail
           export ANDROID_HOME=/usr/local/lib/android/sdk
           test -d "$ANDROID_HOME/cmdline-tools"
-          SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -perm -u+x -print -quit)"
+          SDKMANAGER="$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
           test -n "$SDKMANAGER"
           SDKMANAGER_DIR="$(dirname "$SDKMANAGER")"
           test -x "$SDKMANAGER_DIR/avdmanager"
