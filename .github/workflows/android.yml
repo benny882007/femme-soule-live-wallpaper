@@ -101,6 +101,7 @@ jobs:
   instrumentation-api37:
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     name: Instrumentation (Android 37)
     steps:
       - name: Enable KVM for the Android Emulator
@@ -140,29 +141,64 @@ jobs:
           echo "no" | avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2"
       - name: Boot Android 17 and run instrumentation APK
         shell: bash
+        timeout-minutes: 25
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           APP_APK="$(find dist -name app-debug.apk -print -quit)"
           TEST_APK="$(find dist -name app-debug-androidTest.apk -print -quit)"
           test -n "$APP_APK"
           test -n "$TEST_APK"
-          emulator -avd api37 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$RUNNER_TEMP/emulator-api37.log" 2>&1 &
-          adb wait-for-device
+
+          EMULATOR_LOG="$RUNNER_TEMP/emulator-api37.log"
+          TEST_LOG="$RUNNER_TEMP/api37-instrumentation.txt"
+          emulator -avd api37 -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none > "$EMULATOR_LOG" 2>&1 &
+          EMULATOR_PID=$!
+
+          dump_diagnostics() {
+            echo "::group::Android 17 emulator diagnostics"
+            if [ -f "$EMULATOR_LOG" ]; then tail -n 200 "$EMULATOR_LOG"; fi
+            if [ -f "$TEST_LOG" ]; then cat "$TEST_LOG"; fi
+            echo "::endgroup::"
+          }
+          cleanup() {
+            status=$?
+            if [ "$status" -ne 0 ]; then dump_diagnostics; fi
+            adb emu kill >/dev/null 2>&1 || true
+            kill "$EMULATOR_PID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          if ! timeout 120s adb wait-for-device; then
+            echo "::error::Android 17 emulator did not connect to ADB within 120 seconds"
+            exit 1
+          fi
+
+          BOOTED=0
           for attempt in $(seq 1 120); do
-            BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')"
-            if [ "$BOOTED" = "1" ]; then break; fi
+            if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+              echo "::error::Android 17 emulator process exited before boot completed"
+              exit 1
+            fi
+            if [ "$(timeout 15s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then
+              BOOTED=1
+              break
+            fi
             sleep 5
           done
-          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1"
+          if [ "$BOOTED" -ne 1 ]; then
+            echo "::error::Android 17 did not finish booting within 10 minutes"
+            exit 1
+          fi
+
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
           adb install -r "$APP_APK"
           adb install -r "$TEST_APK"
-          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\([^ ]*\).*/\1/p' | grep 'AndroidJUnitRunner' | head -n 1)"
+          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | grep 'AndroidJUnitRunner' | head -n 1 || true)"
           test -n "$INSTRUMENTATION"
-          adb shell am instrument -w -r "$INSTRUMENTATION" | tee "$RUNNER_TEMP/api37-instrumentation.txt"
-          grep -q 'OK (4 tests)' "$RUNNER_TEMP/api37-instrumentation.txt"
+          timeout 600s adb shell am instrument -w -r "$INSTRUMENTATION" | tee "$TEST_LOG"
+          grep -q 'OK (4 tests)' "$TEST_LOG"
       - name: Upload Android 17 instrumentation output
         if: always()
         uses: actions/upload-artifact@v4
