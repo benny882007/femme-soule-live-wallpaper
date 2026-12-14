@@ -195,7 +195,7 @@ jobs:
           adb shell settings put global animator_duration_scale 0
           adb install -r "$APP_APK"
           adb install -r "$TEST_APK"
-          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | sed -n 's/^instrumentation:\\([^ ]*\\).*/\\1/p' | grep 'AndroidJUnitRunner' | head -n 1 || true)"
+          INSTRUMENTATION="$(adb shell pm list instrumentation | tr -d '\r' | awk '/AndroidJUnitRunner/ { sub(/^instrumentation:/, ""); print $1; exit }')"
           test -n "$INSTRUMENTATION"
           timeout 600s adb shell am instrument -w -r "$INSTRUMENTATION" | tee "$TEST_LOG"
           grep -q 'OK (4 tests)' "$TEST_LOG"
