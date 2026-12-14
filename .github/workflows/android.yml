@@ -136,8 +136,8 @@ jobs:
       - name: Install Android 17 emulator image
         run: |
           yes | sdkmanager --licenses > /dev/null
-          sdkmanager --install platform-tools emulator "system-images;android-37;google_apis_ps16k;x86_64"
-          echo "no" | avdmanager create avd --force --name api37 --package "system-images;android-37;google_apis_ps16k;x86_64" --device "pixel_2"
+          sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis_ps16k;x86_64"
+          echo "no" | avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2"
       - name: Boot Android 17 and run instrumentation APK
         shell: bash
         run: |
