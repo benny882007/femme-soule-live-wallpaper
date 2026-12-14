@@ -135,10 +135,18 @@ jobs:
           name: femme-soule-live-wallpaper-debug
           path: dist
       - name: Install Android 17 emulator image
+        shell: bash
         run: |
+          set -Eeuo pipefail
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/android-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           yes | sdkmanager --licenses > /dev/null
           sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis_ps16k;x86_64"
-          echo "no" | avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2"
+          printf 'no\\n' | avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2"
+          test -s "$ANDROID_AVD_HOME/api37.ini"
+          avdmanager list avd
+          emulator -list-avds | grep -Fx api37
       - name: Boot Android 17 and run instrumentation APK
         shell: bash
         timeout-minutes: 25
