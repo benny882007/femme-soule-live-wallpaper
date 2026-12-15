@@ -136,8 +136,6 @@ jobs:
           echo "SDKMANAGER=$SDKMANAGER"
           echo "Installed Android SDK packages:"
           "$SDKMANAGER" --list_installed
-          echo "Emulator version:"
-          "$ANDROID_HOME/emulator/emulator" -version
           echo "ADB version:"
           "$ANDROID_HOME/platform-tools/adb" version
       - name: Download prebuilt app and instrumentation APKs
@@ -155,6 +153,8 @@ jobs:
           for _ in {1..100}; do printf '%s\n' y; done > "$RUNNER_TEMP/android-sdk-licenses.txt"
           sdkmanager --licenses < "$RUNNER_TEMP/android-sdk-licenses.txt" > /dev/null
           sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis;x86_64"
+          echo "Emulator version:"
+          "$ANDROID_HOME/emulator/emulator" -version
           avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis;x86_64" --device "pixel_2" <<< "no"
           AVD_CONFIG="$ANDROID_AVD_HOME/api37.avd/config.ini"
           test -s "$AVD_CONFIG"
