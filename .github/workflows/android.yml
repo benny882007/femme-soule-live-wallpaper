@@ -12,12 +12,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -55,6 +56,7 @@ jobs:
   instrumentation:
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -84,7 +86,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Upload instrumentation reports
@@ -129,6 +131,15 @@ jobs:
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           echo "$SDKMANAGER_DIR" >> "$GITHUB_PATH"
           "$SDKMANAGER" --version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT:-<unset>}"
+          echo "SDKMANAGER=$SDKMANAGER"
+          echo "Installed Android SDK packages:"
+          "$SDKMANAGER" --list_installed
+          echo "Emulator version:"
+          "$ANDROID_HOME/emulator/emulator" -version
+          echo "ADB version:"
+          "$ANDROID_HOME/platform-tools/adb" version
       - name: Download prebuilt app and instrumentation APKs
         uses: actions/download-artifact@v4
         with:
@@ -172,16 +183,46 @@ jobs:
           emulator -avd api37 -no-window -gpu swiftshader -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none > "$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
 
+          TOMBSTONE_DIR="$RUNNER_TEMP/api37-tombstones"
+          SURFACEFLINGER_LOG="$RUNNER_TEMP/api37-surfaceflinger.txt"
+          SYSTEM_STATE_LOG="$RUNNER_TEMP/api37-system-state.txt"
+
+          collect_native_diagnostics() {
+            mkdir -p "$TOMBSTONE_DIR"
+            {
+              echo "=== Emulator process ==="
+              ps -p "$EMULATOR_PID" -o pid,ppid,stat,etime,args || true
+              echo "=== Android build ==="
+              adb shell getprop ro.build.fingerprint 2>&1 || true
+              adb shell getprop ro.build.version.sdk 2>&1 || true
+              echo "=== Relevant processes ==="
+              timeout 20s adb shell ps -A 2>&1 | grep -E 'surfaceflinger|system_server|launcher' || true
+              echo "=== SurfaceFlinger dump ==="
+              timeout 20s adb shell dumpsys SurfaceFlinger 2>&1 || true
+            } > "$SYSTEM_STATE_LOG"
+
+            if adb root >/dev/null 2>&1; then
+              timeout 30s adb wait-for-device >/dev/null 2>&1 || true
+              timeout 30s adb pull /data/tombstones "$TOMBSTONE_DIR" >/dev/null 2>&1 || true
+            else
+              echo "adb root unavailable; tombstones could not be pulled" > "$TOMBSTONE_DIR/README.txt"
+            fi
+          }
+
           dump_diagnostics() {
             echo "::group::Android 17 emulator diagnostics"
             if [ -f "$EMULATOR_LOG" ]; then tail -n 200 "$EMULATOR_LOG"; fi
             if [ -f "$TEST_LOG" ]; then cat "$TEST_LOG"; fi
             if [ -f "$LOGCAT_LOG" ]; then tail -n 500 "$LOGCAT_LOG"; fi
+            if [ -f "$SYSTEM_STATE_LOG" ]; then cat "$SYSTEM_STATE_LOG"; fi
             echo "::endgroup::"
           }
           cleanup() {
             status=$?
-            if [ "$status" -ne 0 ]; then dump_diagnostics; fi
+            if [ "$status" -ne 0 ]; then
+              collect_native_diagnostics
+              dump_diagnostics
+            fi
             if [ -n "${LOGCAT_PID:-}" ]; then kill "$LOGCAT_PID" >/dev/null 2>&1 || true; fi
             adb emu kill >/dev/null 2>&1 || true
             kill "$EMULATOR_PID" >/dev/null 2>&1 || true
@@ -223,6 +264,7 @@ jobs:
           adb shell df -h /data
           adb shell getprop ro.build.version.release
           adb shell getprop ro.build.version.sdk
+          adb shell getprop ro.build.fingerprint
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -241,5 +283,8 @@ jobs:
             ${{ runner.temp }}/api37-instrumentation.txt
             ${{ runner.temp }}/emulator-api37.log
             ${{ runner.temp }}/api37-logcat.txt
+            ${{ runner.temp }}/api37-tombstones/**
+            ${{ runner.temp }}/api37-surfaceflinger.txt
+            ${{ runner.temp }}/api37-system-state.txt
           if-no-files-found: warn
           retention-days: 14
