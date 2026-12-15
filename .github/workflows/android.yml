@@ -143,8 +143,8 @@ jobs:
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           for _ in {1..100}; do printf '%s\n' y; done > "$RUNNER_TEMP/android-sdk-licenses.txt"
           sdkmanager --licenses < "$RUNNER_TEMP/android-sdk-licenses.txt" > /dev/null
-          sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis_ps16k;x86_64"
-          avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2" <<< "no"
+          sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis;x86_64"
+          avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis;x86_64" --device "pixel_2" <<< "no"
           AVD_CONFIG="$ANDROID_AVD_HOME/api37.avd/config.ini"
           test -s "$AVD_CONFIG"
           if grep -q '^disk.dataPartition.size=' "$AVD_CONFIG"; then
