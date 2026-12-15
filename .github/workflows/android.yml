@@ -145,6 +145,14 @@ jobs:
           sdkmanager --licenses < "$RUNNER_TEMP/android-sdk-licenses.txt" > /dev/null
           sdkmanager --install platform-tools emulator "system-images;android-37.0;google_apis_ps16k;x86_64"
           avdmanager create avd --force --name api37 --package "system-images;android-37.0;google_apis_ps16k;x86_64" --device "pixel_2" <<< "no"
+          AVD_CONFIG="$ANDROID_AVD_HOME/api37.avd/config.ini"
+          test -s "$AVD_CONFIG"
+          if grep -q '^disk.dataPartition.size=' "$AVD_CONFIG"; then
+            sed -i 's/^disk.dataPartition.size=.*/disk.dataPartition.size=6G/' "$AVD_CONFIG"
+          else
+            printf '\ndisk.dataPartition.size=6G\n' >> "$AVD_CONFIG"
+          fi
+          grep -Fx 'disk.dataPartition.size=6G' "$AVD_CONFIG"
           test -s "$ANDROID_AVD_HOME/api37.ini"
           avdmanager list avd
           emulator -list-avds | grep -Fx api37

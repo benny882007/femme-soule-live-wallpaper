@@ -32,7 +32,6 @@ class WallpaperPreviewFlowTest {
                 WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
                 ComponentName(context, FemmeSouleWallpaperService::class.java)
             )
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
         val previewHandler = context.packageManager.resolveActivity(previewIntent, 0)
@@ -43,7 +42,7 @@ class WallpaperPreviewFlowTest {
         )
 
         try {
-            context.startActivity(previewIntent)
+            launcherActivity.startActivity(previewIntent)
 
             assertTrue(
                 "System preview did not replace the app's foreground window",
