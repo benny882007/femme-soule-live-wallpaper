@@ -168,6 +168,7 @@ jobs:
 
           EMULATOR_LOG="$RUNNER_TEMP/emulator-api37.log"
           TEST_LOG="$RUNNER_TEMP/api37-instrumentation.txt"
+          LOGCAT_LOG="$RUNNER_TEMP/api37-logcat.txt"
           emulator -avd api37 -no-window -gpu swiftshader -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none > "$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
 
@@ -175,11 +176,13 @@ jobs:
             echo "::group::Android 17 emulator diagnostics"
             if [ -f "$EMULATOR_LOG" ]; then tail -n 200 "$EMULATOR_LOG"; fi
             if [ -f "$TEST_LOG" ]; then cat "$TEST_LOG"; fi
+            if [ -f "$LOGCAT_LOG" ]; then tail -n 500 "$LOGCAT_LOG"; fi
             echo "::endgroup::"
           }
           cleanup() {
             status=$?
             if [ "$status" -ne 0 ]; then dump_diagnostics; fi
+            if [ -n "${LOGCAT_PID:-}" ]; then kill "$LOGCAT_PID" >/dev/null 2>&1 || true; fi
             adb emu kill >/dev/null 2>&1 || true
             kill "$EMULATOR_PID" >/dev/null 2>&1 || true
           }
@@ -207,6 +210,11 @@ jobs:
             exit 1
           fi
 
+          adb logcat -b all -v threadtime > "$LOGCAT_LOG" 2>&1 &
+          LOGCAT_PID=$!
+          adb shell df -h /data
+          adb shell getprop ro.build.version.release
+          adb shell getprop ro.build.version.sdk
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
@@ -224,5 +232,6 @@ jobs:
           path: |
             ${{ runner.temp }}/api37-instrumentation.txt
             ${{ runner.temp }}/emulator-api37.log
+            ${{ runner.temp }}/api37-logcat.txt
           if-no-files-found: warn
           retention-days: 14
