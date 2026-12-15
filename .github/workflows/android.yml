@@ -193,25 +193,33 @@ jobs:
             exit 1
           fi
 
-          BOOTED=0
+          adb logcat -b all -v threadtime > "$LOGCAT_LOG" 2>&1 &
+          LOGCAT_PID=$!
+
+          BOOT_READY=0
           for attempt in $(seq 1 120); do
             if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-              echo "::error::Android 17 emulator process exited before boot completed"
+              echo "::error::Android 17 emulator process exited before system services were ready"
               exit 1
             fi
-            if [ "$(timeout 15s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)" = "1" ]; then
-              BOOTED=1
-              break
+            BOOT_COMPLETED="$(timeout 15s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$BOOT_COMPLETED" = "1" ]; then
+              SETTINGS_SERVICE="$(timeout 15s adb shell service check settings 2>/dev/null | tr -d '\r' || true)"
+              if grep -Fq 'found' <<< "$SETTINGS_SERVICE"; then
+                BOOT_READY=1
+                break
+              fi
             fi
             sleep 5
           done
-          if [ "$BOOTED" -ne 1 ]; then
-            echo "::error::Android 17 did not finish booting within 10 minutes"
+          if [ "$BOOT_READY" -ne 1 ]; then
+            echo "::error::Android 17 did not expose the settings system service within 10 minutes"
+            echo "sys.boot_completed=$BOOT_COMPLETED"
+            echo "settings service=$SETTINGS_SERVICE"
             exit 1
           fi
 
-          adb logcat -b all -v threadtime > "$LOGCAT_LOG" 2>&1 &
-          LOGCAT_PID=$!
+          echo "Android 17 boot property and settings system service are ready"
           adb shell df -h /data
           adb shell getprop ro.build.version.release
           adb shell getprop ro.build.version.sdk
