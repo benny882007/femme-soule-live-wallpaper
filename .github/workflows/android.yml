@@ -184,7 +184,7 @@ jobs:
           EMULATOR_LOG="$RUNNER_TEMP/emulator-api37.log"
           TEST_LOG="$RUNNER_TEMP/api37-instrumentation.txt"
           LOGCAT_LOG="$RUNNER_TEMP/api37-logcat.txt"
-          emulator -avd api37 -no-window -gpu lavapipe -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none > "$EMULATOR_LOG" 2>&1 &
+          emulator -avd api37 -no-window -gpu swiftshader -feature -Vulkan -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none > "$EMULATOR_LOG" 2>&1 &
           EMULATOR_PID=$!
 
           TOMBSTONE_DIR="$RUNNER_TEMP/api37-tombstones"
